@@ -1,0 +1,22 @@
+/* Layout for the design-draft pages in _design/ only. */
+main { max-inline-size: var(--column-site); margin-inline: auto; padding-block: var(--space-7); padding-inline: 20px; }
+h1 { font-size: 1.9rem; margin-block: 0 var(--space-2); }
+h2 { font-size: 1.05rem; margin-block: var(--space-6) var(--space-2); }
+section { border-block-end: 1px solid var(--line); padding-block-end: var(--space-4); }
+.render { padding-block: var(--space-2); padding-inline: var(--space-3); border-inline-start: 3px solid var(--accent); background: var(--surface); }
+.render.bad { border-inline-start-color: var(--danger); }
+.expect { color: var(--muted); font-size: 0.95rem; margin-block-start: var(--space-1); }
+.warn { color: var(--danger); font-size: 0.9rem; margin-inline-start: var(--space-2); }
+.field { display: block; margin-block: var(--space-2); }
+.field input, .field textarea { display: block; inline-size: 100%; margin-block-start: var(--space-1); padding: var(--space-2); font: inherit; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--fg); }
+
+/* Panel mock-up */
+.panel { font-size: var(--size-panel); }
+.panel-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding-block: var(--space-3); padding-inline: var(--space-4); border-block-end: 1px solid var(--line); background: var(--surface); position: sticky; inset-block-start: 0; }
+.panel-header .brand { font-weight: 700; margin-inline-end: auto; }
+.panel-main { max-inline-size: var(--column-panel); margin-inline: auto; padding-block: var(--space-5); padding-inline: 20px; }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li { display: flex; gap: var(--space-3); align-items: baseline; padding-block: var(--space-2); border-block-end: 1px solid var(--line); }
+.list .time { color: var(--muted); min-inline-size: 3.5em; }
+.list .act { margin-inline-start: auto; }
+.mock-banner { background: var(--needs-you); color: #1d1d1f; text-align: center; padding: var(--space-1); font-size: 0.9rem; }

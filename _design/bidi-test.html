@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Text direction test (design draft)</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="draft.css">
+</head>
+<body>
+<main>
+  <h1>Text direction test</h1>
+  <p class="note">Design draft (<span class="ltr code">_design/SITE_DESIGN.md</span> §6). All names, numbers and texts here are made up.
+    Phone numbers use the <span class="ltr code">+999</span> test range. Each row shows how it renders, then what you should see.
+    Check in Chrome, Safari and Firefox, in light and dark mode.</p>
+
+  <section>
+    <h2>1. A Hebrew name inside an English sentence</h2>
+    <p class="render">Maya booked coffee with <bdi class="user-value">דנה כהן</bdi> for Thursday at 10:00.</p>
+    <p class="expect">Expected: the name reads right to left on its own; "for Thursday at 10:00" stays after it, in order.</p>
+  </section>
+
+  <section>
+    <h2>2. A name followed by a number, with and without isolation</h2>
+    <p class="render bad">Without isolation: <span>דנה כהן</span> (3 messages)</p>
+    <p class="render">With <code>&lt;bdi&gt;</code>: <bdi class="user-value">דנה כהן</bdi> (3 messages)</p>
+    <p class="expect">Expected: the first line may scramble the order of the name and "(3"; the second keeps "(3 messages)" after the name.</p>
+  </section>
+
+  <section>
+    <h2>3. An Arabic paragraph of context about a person</h2>
+    <p class="render user-text" dir="auto">سارة صديقة قديمة للعائلة، وتفضّل المواعيد في الصباح الباكر.</p>
+    <p class="expect">Expected: the paragraph starts at the right edge and reads right to left.</p>
+  </section>
+
+  <section>
+    <h2>4. Free text that starts in English and switches to Hebrew</h2>
+    <p class="render user-text" dir="auto">Prefers mornings. אוהבת קפה בלי סוכר, ולא אחרי 16:00.</p>
+    <p class="expect">Expected: the paragraph starts at the left (its first letter is English); the Hebrew sentence reads right to left inside it.</p>
+  </section>
+
+  <section>
+    <h2>5. A phone number inside right-to-left text</h2>
+    <p class="render user-text" dir="rtl">המספר של דנה: <bdi class="ltr">+999 555 0100</bdi></p>
+    <p class="expect">Expected: the number reads "+999 555 0100", plus sign first, digits in groups, not reversed.</p>
+  </section>
+
+  <section>
+    <h2>6. An e-mail address and a pairing code</h2>
+    <p class="render user-text" dir="rtl">נשלח אל <bdi class="ltr">dana@example.com</bdi> עם הקוד <bdi class="ltr code">ABCD-1234</bdi></p>
+    <p class="expect">Expected: the address and the code read left to right, unbroken.</p>
+  </section>
+
+  <section>
+    <h2>7. A name that hides a direction-override character (U+202E)</h2>
+    <p class="render bad">Raw, as typed: <span id="raw-name"></span></p>
+    <p class="render">Shown in the panel: <bdi class="user-value" id="safe-name"></bdi> <span class="warn" id="name-warning" hidden>This name contains hidden direction characters.</span></p>
+    <p class="expect">Expected: the raw line may look like it ends in ".png"; the panel line shows the real letters and the warning.</p>
+  </section>
+
+  <section>
+    <h2>8. Inputs pick their direction from what is typed</h2>
+    <label class="field">Name <input dir="auto" value="נועה לוי"></label>
+    <label class="field">Context <textarea dir="auto" rows="2">Works at the clinic on Sundays.</textarea></label>
+    <p class="expect">Expected: the name field aligns right; the context field aligns left. Typing the other script switches it.</p>
+  </section>
+
+  <section>
+    <h2>9. A state pill and the Pause button</h2>
+    <p class="render"><span class="pill running"><span>Running</span></span> <span class="pill held"><span>Held</span></span> <button class="button pause" type="button" aria-pressed="false">Pause Maya</button></p>
+    <p class="expect">Expected: each state has a word beside its dot; the button's outline is visible with the keyboard.</p>
+  </section>
+</main>
+<script src="bidi-test.js"></script>
+</body>
+</html>
