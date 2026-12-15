@@ -91,7 +91,7 @@ out). Sign-in is the OAuth 2.0 authorization code flow with PKCE, run entirely b
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| GET | `/session` | | `{ owner: { displayName, email }, timeZone }`; `401` when signed out. Proposed addition: `account: { state: "setup"\|"ready" }`; without it the panel assumes `ready` |
+| GET | `/session` | | `{ owner: { displayName, email }, timeZone }`; `401` when signed out. `account: { state: "setup"\|"ready" }` (built in mayassist-server 9347ab2: `setup` until the agent first reports Maya running); without it the panel assumes `ready` |
 | GET | `/auth/google/start?returnTo=` | | `302` to Google |
 | GET | `/auth/google/callback` | | `302` to `/?signin=<outcome>` with the session cookie set |
 | POST | `/auth/logout` | `{}` | `204`. Ends this session on the server, not only the cookie |
