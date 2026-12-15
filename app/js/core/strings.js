@@ -140,6 +140,8 @@
     "held.whatsapp": "WhatsApp ended Maya's connection and said this account can't be used. Mayassist has been told and will contact you. There is nothing to press here.",
     "held.setting": "Maya stopped because a setting was refused when she started. Mayassist has been told.",
     "held.seeChanges": "See changes",
+    "held.keepsStopping": "Maya keeps stopping when she starts. Mayassist has been told and is looking at it. There is nothing to press here.",
+    "held.operator": "Maya can't start until Mayassist fixes something on our side. We've been told and will contact you.",
 
     // WhatsApp and Google
     "wa.pill": "WhatsApp: {state}",

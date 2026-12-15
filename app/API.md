@@ -37,7 +37,7 @@ Source of the needs: `_design/SITE_DESIGN.md` §2, §5 and §9.
 |---|---|---|---|
 | GET | `/session` | | `{ owner: { displayName, email }, timeZone }` |
 | GET | `/status` | | Status (below). The panel polls it every 15 s |
-| POST | `/maya/pause` | `{}` | Status. Instant: the engine's admission switch. Refused when held or unreachable |
+| POST | `/maya/pause` | `{}` | Status. The engine's admission switch. Refused when held or unreachable. Server note: up to about a minute while admission.json comes from a ConfigMap, instant once engine request ER-09 lands |
 | POST | `/maya/resume` | `{}` | Status |
 | GET | `/needs-you` | | `[NeedsYouItem]` |
 | GET | `/activity?days=&personId=` | | `[Activity]`, newest first |
@@ -131,7 +131,7 @@ connections). The WhatsApp notice's wording is a draft (`noticeVersion: "draft-1
 ```json
 {
   "maya": { "state": "running|paused|applying|held|unreachable", "since": "…",
-            "reason": { "code": "whatsapp_banned|whatsapp_logged_out|whatsapp_elsewhere|setting_refused" } | null,
+            "reason": { "code": "whatsapp_banned|whatsapp_logged_out|whatsapp_elsewhere|setting_refused|keeps_stopping|operator_needed" } | null,
             "applying": { "proposalId": "c4", "startedAt": "…", "changes": [] } | null },
   "whatsapp": { "state": "linked|down|not_linked", "since": "…" },
   "lastHeardAt": "…",            // last report from the in-pod agent
@@ -142,7 +142,11 @@ connections). The WhatsApp notice's wording is a draft (`noticeVersion: "draft-1
 ```
 `held` means Maya stopped and is not restarted (a refused setting, or WhatsApp ended the link). The panel offers no
 re-link and no new number after a ban; only Roll back when the cause is a change. `unreachable` means the control
-plane hasn't heard from the in-pod agent recently; the server decides what "recently" is.
+plane hasn't heard from the in-pod agent for 90 seconds. `keeps_stopping` is a crash loop; `operator_needed` means
+Maya's storage is wrong or missing and Mayassist has to fix it; neither offers the owner a button. A WhatsApp link
+that was never made is `whatsapp.state: "not_linked"`, not held. `applying` can run past 10 minutes (up to 600 s
+to stop, then the start); the panel keeps showing it without a timeout. `/data/delete` depends on the server's
+backup design (server D6). Server side of this file: `docs/CONTROL_PLANE.md` in mayassist-server.
 
 **NeedsYouItem**: `{ kind: "confirm_booking", id, person: { id, name }, title, when }` or
 `{ kind: "proposal_waiting", id, proposalId, author, changes }`.

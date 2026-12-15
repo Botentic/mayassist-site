@@ -116,7 +116,7 @@
       }
       if (m.state === "held") {
         var code = m.reason && m.reason.code;
-        var key = code && /^whatsapp_/.test(code) ? "held.whatsapp" : "held.setting";
+        var key = code && /^whatsapp_/.test(code) ? "held.whatsapp" : code === "keeps_stopping" ? "held.keepsStopping" : code === "operator_needed" ? "held.operator" : "held.setting";
         return [h("span", null, MA.t(key)), code === "setting_refused" ? [" ", h("a", { href: "#/changes" }, MA.t("held.seeChanges"))] : null];
       }
       if (m.state === "unreachable") {
