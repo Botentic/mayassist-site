@@ -26,6 +26,19 @@
     MA.pages.push(page);
   };
 
+  /** The words for why Maya is held, by the server's reason code (mayassist-server docs/CONTROL_PLANE.md). */
+  var HELD = {
+    setting_refused: "held.setting", keeps_stopping: "held.keepsStopping", operator_needed: "held.operator",
+    not_linked: "held.notLinked",
+    whatsapp_logged_out: "held.waUnlinked", whatsapp_unlinked: "held.waUnlinked", whatsapp_elsewhere: "held.waUnlinked",
+    whatsapp_keeps_failing: "held.waFailing",
+    whatsapp_banned: "held.whatsapp", whatsapp_refused: "held.whatsapp", whatsapp_ended: "held.whatsapp"
+  };
+  MA.heldKey = function (code) {
+    if (HELD[code]) return HELD[code];
+    return /^whatsapp_/.test(code || "") ? "held.waFailing" : "held.unknown";
+  };
+
   ui.section = function (title, children, opts) {
     opts = opts || {};
     var id = "s-" + Math.random().toString(36).slice(2, 8);

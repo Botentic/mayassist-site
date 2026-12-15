@@ -116,8 +116,10 @@
       }
       if (m.state === "held") {
         var code = m.reason && m.reason.code;
-        var key = code && /^whatsapp_/.test(code) ? "held.whatsapp" : code === "keeps_stopping" ? "held.keepsStopping" : code === "operator_needed" ? "held.operator" : "held.setting";
-        return [h("span", null, MA.t(key)), code === "setting_refused" ? [" ", h("a", { href: "#/changes" }, MA.t("held.seeChanges"))] : null];
+        var key = MA.heldKey(code);
+        return [h("span", null, MA.t(key)),
+          code === "setting_refused" ? [" ", h("a", { href: "#/changes" }, MA.t("held.seeChanges"))] : null,
+          code === "not_linked" ? [" ", h("a", { href: "#/connections" }, MA.t("nav.connections"))] : null];
       }
       if (m.state === "unreachable") {
         var lk = s.lastKnown;
@@ -360,7 +362,7 @@
       if (!auth.signedIn) {
         setMode("signin");
         renderAccount();
-        showScreen(V.signIn(ctx, auth, { lapsed: opts.lapsed, onAuth: function (next) { applyAuth(next, { focus: true }); } }), opts.focus || opts.lapsed);
+        showScreen(V.signIn(ctx, auth, { lapsed: opts.lapsed, outcome: opts.outcome, onAuth: function (next) { applyAuth(next, { focus: true }); } }), opts.focus || opts.lapsed);
         return;
       }
       if (auth.account && auth.account.state === "setup") {
@@ -400,7 +402,14 @@
     // ---- Start ----
 
     renderPreview();
-    api.getAuth().then(function (auth) { applyAuth(auth); }, showFatal);
+    // Back from Google: the server sends the browser to /?signin=<outcome>. Read it once, then take it off the
+    // address so a reload doesn't show it again.
+    var found = /[?&]signin=([a-z_]{1,40})(?:&|$)/.exec((root.location && root.location.search) || "");
+    var outcome = found ? found[1] : null;
+    if (found) {
+      try { root.history.replaceState(null, "", root.location.pathname + root.location.hash); } catch (e) { /* keep going */ }
+    }
+    api.getAuth().then(function (auth) { applyAuth(auth, { outcome: outcome, focus: !!outcome }); }, showFatal);
 
     MA.app = { ctx: ctx, render: render, refreshStatus: refreshStatus, applyAuth: applyAuth };
   }

@@ -5,6 +5,10 @@
   "use strict";
   var MA = root.MA, d = MA.dom, h = d.h, ui = MA.views.ui;
 
+  // What the server says about the last trip to Google: /?signin=<outcome>.
+  var OUTCOMES = ["cancelled", "sign_in_failed", "email_not_verified", "not_invited", "step_up_required"];
+  MA.signinOutcomes = OUTCOMES;
+
   /** opts: { lapsed: true } when an earlier session ended; onAuth(auth) once signed in (the made-up backend). */
   MA.views.signIn = function (ctx, auth, opts) {
     opts = opts || {};
@@ -52,6 +56,8 @@
         h("p", { class: "brand-lg" }, h("span", { class: "orb", "aria-hidden": "true" }), "Mayassist"),
         h("h1", null, MA.t("signin.title")),
         opts.lapsed ? h("p", { class: "note", role: "status" }, MA.t("signin.lapsed")) : null,
+        opts.outcome && opts.outcome !== "ok" ? h("p", { class: "note", role: "status" },
+          MA.t(OUTCOMES.indexOf(opts.outcome) >= 0 ? "signin.outcome." + opts.outcome : "signin.outcome.sign_in_failed")) : null,
         h("p", null, MA.t("signin.intro")),
         h("div", { class: "actions" }, buttons),
         status, error,

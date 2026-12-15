@@ -254,3 +254,23 @@ test("a screen added with MA.addPage gets a route and a place in the navigation"
   await waitFor(p.w, () => /Asked for/.test(p.doc.getElementById("main").textContent));
   assert.deepEqual(p.errors, []);
 });
+
+
+test("every hold reason, WhatsApp state and sign-in outcome the server sends has words", async () => {
+  const p = await openPanel("#/home");
+  const MA = p.w.MA;
+  const codes = ["setting_refused", "keeps_stopping", "operator_needed", "not_linked", "whatsapp_logged_out",
+    "whatsapp_unlinked", "whatsapp_elsewhere", "whatsapp_banned", "whatsapp_refused", "whatsapp_keeps_failing",
+    "whatsapp_ended", "something_new"];
+  for (const c of codes) assert.ok(MA.strings[MA.heldKey(c)], c);
+  for (const w of ["linked", "not_linked", "down", "not_used", "unknown"]) assert.ok(MA.strings["wa." + w], w);
+  for (const o of MA.signinOutcomes) assert.ok(MA.strings["signin.outcome." + o], o);
+});
+
+test("back from Google with an outcome: the sign-in screen says why, once", async () => {
+  const p = await openPanel("?signin=not_invited#/home", { auth: "signed_out" });
+  assert.equal(p.doc.body.getAttribute("data-mode"), "signin");
+  assert.match(p.doc.getElementById("main").textContent, /isn't part of the pilot/);
+  // (taking ?signin= off the address can't be checked on a file: URL)
+  assert.deepEqual(p.errors, []);
+});

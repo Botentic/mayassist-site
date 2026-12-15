@@ -210,9 +210,11 @@ test("the real client starts sign-in as a full-page trip and treats a bare 401 a
   const http = MA.api.createHttpApi({ fetch, navigate: (u) => went.push(u) });
   http.signIn("google", { returnTo: "/#/people/p 2" });
   http.connectGoogle({ returnTo: "/#/home" });
+  http.signIn("google", { stepUp: true });
   assert.deepEqual(went, [
     "/api/v1/auth/google/start?returnTo=%2F%23%2Fpeople%2Fp%202",
-    "/api/v1/connections/google/start?returnTo=%2F%23%2Fhome"
+    "/api/v1/connections/google/start?returnTo=%2F%23%2Fhome",
+    "/api/v1/auth/google/start?returnTo=%2F&stepUp=1"
   ]);
   await assert.rejects(http.getAuth(), (e) => e.code === "signed_out" && e.status === 401);
   await assert.rejects(http.signIn("myspace"), (e) => e.code === "provider_unknown");

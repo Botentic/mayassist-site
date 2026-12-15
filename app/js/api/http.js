@@ -46,8 +46,8 @@
     // (authorization code flow with PKCE, state and nonce). The panel only starts the trip; it never sees a
     // Google token. returnTo is a path inside the panel; the server must accept only its own paths.
     var go = options.navigate || function (url) { root.location.assign(url); };
-    function trip(path, returnTo) {
-      go(base + path + q({ returnTo: returnTo || "/" }));
+    function trip(path, returnTo, extra) {
+      go(base + path + q(Object.assign({ returnTo: returnTo || "/" }, extra || {})));
       return new Promise(function () { /* the page is leaving */ });
     }
 
@@ -56,9 +56,10 @@
       getAuth: function () { return request("GET", "/auth/session"); },
       signIn: function (provider, opts) {
         if (api.PROVIDERS.indexOf(provider) < 0) return Promise.reject(new api.ApiError("provider_unknown"));
-        return trip("/auth/" + id(provider) + "/start", (opts || {}).returnTo);
+        opts = opts || {};
+        return trip("/auth/" + id(provider) + "/start", opts.returnTo, opts.stepUp ? { stepUp: "1" } : null);
       },
-      signOut: function () { return request("POST", "/auth/sign-out", {}); },
+      signOut: function () { return request("POST", "/auth/logout", {}); },
       getSetup: function () { return request("GET", "/setup"); },
       saveSetupStep: function (step, data) { return request("PUT", "/setup/steps/" + id(step), data || {}); },
       getPairing: function () { return request("GET", "/setup/whatsapp/pairing"); },

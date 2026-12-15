@@ -14,6 +14,11 @@ Source of the needs: `_design/SITE_DESIGN.md` §2, §5 and §9.
   (`__Host-` prefix, `HttpOnly; Secure; SameSite=Lax; Path=/`). No token is kept in JavaScript.
   Lax, not Strict: the first page after Google sends the owner back is a cross-site navigation, and a
   Strict cookie would not be sent on it. Writes are still protected by the CSRF header below.
+- **Not built yet.** An endpoint the server doesn't have yet answers `501 { "error": { "code": "not_built" } }`;
+  the panel says that part isn't ready. As of mayassist-server f4d858d, built: session, status, connections,
+  reports, support access. Not built: pause and resume, needs-you, activity, people, profile, proposals, data
+  export and delete, and the setup, skills and updates endpoints below.
+- **Same origin.** Writes need the `X-Mayassist-CSRF: 1` header and a same-origin `Origin`.
 - **Signed out.** Any call without a valid session answers `401 { "error": { "code": "signed_out" } }`.
   The panel then shows its sign-in screen with "You were signed out". A bare 401 is read the same way.
 - **CSRF.** Every non-GET request carries `X-Mayassist-CSRF: 1`; the server refuses writes without it
@@ -73,14 +78,18 @@ lists. Sign-in is the OAuth 2.0 authorization code flow with PKCE, run entirely 
    verifier), validates the ID token (issuer, audience, expiry, `nonce`, `email_verified`), then finds the owner
    by Google's stable `sub` (not by e-mail, which can change). No match: no account is created; the browser
    lands on the sign-in screen with `error=not_invited` while the pilot is invitation-only.
-4. The server sets the session cookie and redirects to `returnTo`. Google's tokens are not kept for sign-in.
+4. The server sets the session cookie and sends the browser to `/?signin=<outcome>`: `ok`, `cancelled`,
+   `sign_in_failed`, `email_not_verified`, `not_invited` or `step_up_required`. The panel reads it once, takes it off
+   the address and shows a line for anything but `ok`. Google's tokens are not kept for sign-in. (The server built
+   so far lands on `/`; honouring `returnTo` is still proposed.)
+5. Step-up: `/auth/google/start?stepUp=1` forces a fresh Google sign-in. Support access needs one under 10 minutes old.
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
 | GET | `/auth/session` | | Signed out: `{ signedIn: false, providers: ["google"] }`. Signed in: `{ signedIn: true, provider: "google", user: { displayName, email }, account: { state: "setup"\|"ready" } }` |
 | GET | `/auth/google/start?returnTo=` | | `302` to Google |
-| GET | `/auth/google/callback` | | `302` to `returnTo` with the session cookie set |
-| POST | `/auth/sign-out` | `{}` | `204`. Ends this session on the server, not only the cookie |
+| GET | `/auth/google/callback` | | `302` to `/?signin=<outcome>` with the session cookie set |
+| POST | `/auth/logout` | `{}` | `204`. Ends this session on the server, not only the cookie |
 
 `account.state` is `setup` until the owner presses Start Maya; the panel then shows the setup steps instead
 of the panel. Sessions: short idle timeout (proposed 12 h) and an absolute limit (proposed 7 days), rotated on
@@ -131,9 +140,9 @@ connections). The WhatsApp notice's wording is a draft (`noticeVersion: "draft-1
 ```json
 {
   "maya": { "state": "running|paused|applying|held|unreachable", "since": "…",
-            "reason": { "code": "whatsapp_banned|whatsapp_logged_out|whatsapp_elsewhere|setting_refused|keeps_stopping|operator_needed" } | null,
+            "reason": { "code": "<hold code, below>" } | null,
             "applying": { "proposalId": "c4", "startedAt": "…", "changes": [] } | null },
-  "whatsapp": { "state": "linked|down|not_linked", "since": "…" },
+  "whatsapp": { "state": "linked|not_linked|down|not_used|unknown", "since": "…" },
   "lastHeardAt": "…",            // last report from the in-pod agent
   "lastKnown": { "state": "…", "since": "…" },  // only when maya.state is "unreachable"
   "readAt": "…",
@@ -142,9 +151,11 @@ connections). The WhatsApp notice's wording is a draft (`noticeVersion: "draft-1
 ```
 `held` means Maya stopped and is not restarted (a refused setting, or WhatsApp ended the link). The panel offers no
 re-link and no new number after a ban; only Roll back when the cause is a change. `unreachable` means the control
-plane hasn't heard from the in-pod agent for 90 seconds. `keeps_stopping` is a crash loop; `operator_needed` means
-Maya's storage is wrong or missing and Mayassist has to fix it; neither offers the owner a button. A WhatsApp link
-that was never made is `whatsapp.state: "not_linked"`, not held. `applying` can run past 10 minutes (up to 600 s
+plane hasn't heard from the in-pod agent for 90 seconds. Hold codes (as built in mayassist-server): `setting_refused`,
+`keeps_stopping` (a crash loop), `operator_needed` (Maya's storage is wrong or missing), `not_linked` (WhatsApp never
+linked: Maya answers no one until it is, and `whatsapp.state` is `not_linked` too), `whatsapp_logged_out`,
+`whatsapp_unlinked`, `whatsapp_elsewhere`, `whatsapp_banned`, `whatsapp_refused`, `whatsapp_keeps_failing`,
+`whatsapp_ended`. The panel has words for each and a general line for any code it doesn't know. `applying` can run past 10 minutes (up to 600 s
 to stop, then the start); the panel keeps showing it without a timeout. `/data/delete` depends on the server's
 backup design (server D6). Server side of this file: `docs/CONTROL_PLANE.md` in mayassist-server.
 
@@ -183,7 +194,7 @@ Editable paths today: `about.name`, `about.calledAs`, `about.language`, `about.t
   `not_editable`, `no_changes`, `conflict`, `not_applied`, `value_empty`, `value_too_long`, `choice_unknown`,
   `http_401`, `http_403`, `signed_out`, `provider_unknown`, `phone_invalid`, `numbers_same`, `step_order`,
   `acknowledge_needed`, `whatsapp_not_linked`, `setup_incomplete`, `already_started`, `not_available`,
-  `use_connect`, `tz_unknown`, `clock_invalid`, `hours_order`, `value_has_controls`. Missing: `step_up_required`.
+  `use_connect`, `not_built`, `tz_unknown`, `clock_invalid`, `hours_order`, `value_has_controls`. Missing: `step_up_required`.
 
 ## Not covered yet
 
