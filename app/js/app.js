@@ -408,10 +408,18 @@
     renderPreview();
     // Back from Google: the server sends the browser to /?signin=<outcome>. Read it once, then take it off the
     // address so a reload doesn't show it again.
-    var found = /[?&]signin=([a-z_]{1,40})(?:&|$)/.exec((root.location && root.location.search) || "");
-    var outcome = found ? found[1] : null;
+    // With returnTo the server lands on <returnTo>?signin=<outcome>; returnTo is a hash route such as /#/support,
+    // so the outcome may sit in the address's query or inside the hash. Either way it's read and removed.
+    var SIGNIN = /([?&])signin=([a-z_]{1,40})(&|$)/;
+    var loc = root.location || {};
+    var inSearch = SIGNIN.exec(loc.search || ""), inHash = SIGNIN.exec(loc.hash || "");
+    var found = inSearch || inHash;
+    var outcome = found ? found[2] : null;
     if (found) {
-      try { root.history.replaceState(null, "", root.location.pathname + root.location.hash); } catch (e) { /* keep going */ }
+      var strip = function (s) { return s.replace(SIGNIN, function (all, pre, v, post) { return post ? pre : ""; }); };
+      try {
+        root.history.replaceState(null, "", loc.pathname + (inSearch ? strip(loc.search) : loc.search || "") + (inHash ? strip(loc.hash) : loc.hash || ""));
+      } catch (e) { /* keep going */ }
     }
     api.getAuth().then(function (auth) { applyAuth(auth, { outcome: outcome, focus: !!outcome }); }, showFatal);
 

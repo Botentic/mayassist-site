@@ -50,7 +50,8 @@
           h("ul", null, ["skills.plugin1", "skills.plugin2", "skills.plugin3"].map(function (key) { return h("li", null, MA.t(key)); }))
         ]),
         ui.section(MA.t("skills.updates"), [
-          h("p", null, MA.tp("skills.current", { version: d.ltr(up.current.version, "code"), time: d.ltr(f.dateTime(up.current.since, tz)) })),
+          up.current ? h("p", null, MA.tp("skills.current", { version: d.ltr(up.current.version, "code"), time: d.ltr(f.dateTime(up.current.since, tz)) }))
+            : h("p", { class: "muted" }, MA.t("skills.currentUnknown")),
           up.next ? h("div", { class: "card" },
             h("p", null, MA.tp("skills.next", { version: d.ltr(up.next.version, "code"), time: d.ltr(f.dateTime(up.next.at, tz)) })),
             h("ul", null, up.next.notes.map(function (n) { return h("li", null, d.value(n)); })),
@@ -90,6 +91,7 @@
       "skills.plugin3": "who made it, and how to remove it",
       "skills.updates": "Updates",
       "skills.current": "Maya is on version {version}, since {time}.",
+      "skills.currentUnknown": "Mayassist hasn't heard which version Maya is on yet.",
       "skills.next": "Next update: {version}, planned for {time}.",
       "skills.howUpdates": "Maya updates at a quiet time. She finishes what she is doing first, then restarts, as when a change is applied.",
       "skills.noNext": "No update is planned.",

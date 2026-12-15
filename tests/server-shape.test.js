@@ -1,5 +1,5 @@
 // The panel with its REAL client (http.js) against a fake server that answers like mayassist-server's control
-// plane as built (src/maya_control/app.py and status.py at 822eee6): session, status, connections, reports and
+// plane as built (src/maya_control/app.py and status.py at 822eee6, signed_out and skills/updates from 0437e18): session, status, connections, reports and
 // support access are built; everything else answers 501 not_built. This checks the panel copes with what
 // exists today. It is a copy of the server's shapes, so it goes stale if the server changes.
 const test = require("node:test");
@@ -23,7 +23,7 @@ function fakeServer(state) {
     calls.push(method + " " + p);
     if (method !== "GET" && init.headers["X-Mayassist-CSRF"] !== "1") return err(403, "http_403");
     if (p === "/auth/logout") { state.signedIn = false; return Promise.resolve({ ok: true, status: 204, json: () => Promise.resolve(null) }); }
-    if (!state.signedIn) return err(401, "http_401", "not signed in");
+    if (!state.signedIn) return err(401, "signed_out", "not signed in");
     if (method === "GET" && p === "/session") return json(200, { owner: { displayName: "Test Owner", email: "owner@example.com" }, timeZone: "Asia/Jerusalem" });
     if (method === "GET" && p === "/status") return json(200, state.status);
     if (method === "GET" && p === "/connections") return json(200, {
@@ -31,6 +31,8 @@ function fakeServer(state) {
       google: { state: "configured", account: null, scopes: [], checkedAt: state.status.lastHeardAt } });
     if (method === "GET" && p === "/reports") return json(200, []);
     if (method === "GET" && p === "/support-access") return json(200, { grant: null, audit: [{ at: "2026-12-15T20:00:00Z", who: "owner@example.com", what: "signed in" }] });
+    if (method === "GET" && p === "/skills") return json(200, [{ id: "booking", name: "Booking meetings", summary: "Books meetings.", state: "on", uses: [] }]);
+    if (method === "GET" && p === "/updates") return json(200, { current: null, next: null, history: [] });
     if (method === "POST" && p === "/support-access") return state.fresh ? json(200, { grant: null, audit: [] }) : err(401, "step_up_required");
     const notBuilt = ["POST /maya/pause", "POST /maya/resume", "GET /needs-you", "GET /activity", "GET /people", "GET /profile", "GET /proposals"];
     if (notBuilt.includes(method + " " + p) || /^GET \/people\//.test(method + " " + p)) return err(501, "not_built", "not built yet");
@@ -125,4 +127,17 @@ test("support access asks for a fresh sign-in when the server wants one", async 
 test("back from Google with ?signin=not_invited on the built server", async () => {
   const p = await openReal("#/home", { signedIn: false, status: running(null) }, "?signin=not_invited");
   assert.match(p.doc.getElementById("main").textContent, /isn't part of the pilot/);
+});
+
+test("back from Google into a hash route: ?signin= inside the hash is read too", async () => {
+  const p = await openReal("#/support?signin=step_up_required", { signedIn: false, status: running(null) });
+  assert.match(p.doc.getElementById("main").textContent, /sign in again to confirm/i);
+});
+
+test("Skills and updates on the built server, before Maya reports a version", async () => {
+  const p = await openReal("#/skills", { signedIn: true, status: running("2026-12-15T21:00:00Z") });
+  const main = p.doc.getElementById("main").textContent;
+  assert.match(main, /Booking meetings/);
+  assert.match(main, /hasn't heard which version/);
+  assert.deepEqual(p.errors, []);
 });
