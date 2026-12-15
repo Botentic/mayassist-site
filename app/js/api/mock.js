@@ -42,6 +42,16 @@
     return null;
   }
 
+  var STORE_KEY = "mayassist-preview-auth";
+  function tabStorage() {
+    try { var st = root.sessionStorage; st.getItem(STORE_KEY); return st; } catch (e) { return null; }
+  }
+  function readStored(st) {
+    if (!st) return null;
+    try { var v = st.getItem(STORE_KEY); return v === "owner" || v === "setup" ? v : null; } catch (e) { return null; }
+  }
+  var PHONE = /^\+[0-9][0-9 ]{6,19}$/;
+
   function createMockApi(options) {
     options = options || {};
     var latency = options.latency === undefined ? 250 : options.latency;
@@ -49,9 +59,15 @@
     var checkMs = options.checkMs === undefined ? 900 : options.checkMs;
     var timers = options.timers || { set: function (f, ms) { return setTimeout(f, ms); } };
 
-    var db = MA.mockData.build(options.now);
+    var pairMs = options.pairMs === undefined ? 5000 : options.pairMs;
+
+    // Sign-in state. The preview keeps it for this browser tab only, so a reload doesn't sign you out.
+    var store = options.storage !== undefined ? options.storage : tabStorage();
+    var auth = { state: options.auth || readStored(store) || "signed_out", who: "owner" };
+    var db = MA.mockData.build(options.now, { fresh: auth.state === "setup" });
     var flags = { failNextApply: false, unreachable: false, lastKnown: null };
     var seq = 4;
+    function remember() { if (store) { try { store.setItem(STORE_KEY, auth.state); } catch (e) { /* the preview works without it */ } } }
 
     function respond(value) {
       var out = clone(value);
@@ -110,8 +126,167 @@
       p.version = db.profile.version;
     }
 
+    function setupDone(id) { var v = db.setup.steps[id]; return v === "done" || v === "skipped"; }
+    function canStart() {
+      return api.SETUP_STEPS.every(function (id) { return api.SETUP_OPTIONAL.indexOf(id) >= 0 || db.setup.steps[id] === "done"; });
+    }
+    function openingLine() {
+      return "Hi, I'm " + db.profile.maya.nameWithOthers + ", an AI assistant working for " + (db.profile.about.calledAs || db.profile.about.name) + ".";
+    }
+    function linkIfDue() {
+      var pr = db.setup.whatsapp.pairing;
+      if (!pr || pr.state !== "code") return;
+      if (Date.now() - new Date(pr.issuedAt).getTime() < pairMs) return;
+      pr.state = "linked";
+      db.status.whatsapp = { state: "linked", since: nowIso() };
+      db.connections.whatsapp = { state: "linked", number: db.setup.phone.mayaNumber, since: nowIso() };
+      db.setup.steps.whatsapp = "done";
+    }
+    function setupView() {
+      linkIfDue();
+      var st = db.setup;
+      return {
+        steps: api.SETUP_STEPS.map(function (id) { return { id: id, state: st.steps[id], optional: api.SETUP_OPTIONAL.indexOf(id) >= 0 }; }),
+        about: db.profile.about,
+        maya: db.profile.maya,
+        phone: st.phone,
+        whatsapp: { state: db.status.whatsapp.state, acknowledgedAt: st.whatsapp.acknowledgedAt, pairing: st.whatsapp.pairing },
+        google: { state: db.connections.google.state, account: db.connections.google.account, scopes: db.connections.google.scopes },
+        people: db.people.map(function (p) { return { id: p.id, name: p.name, phone: p.phone, tier: p.tier }; }),
+        tiers: db.tiers,
+        test: { sentAt: st.test.sentAt, line: openingLine() },
+        canStart: canStart(),
+        started: st.started
+      };
+    }
+    function authView() {
+      if (auth.state === "signed_out") return { signedIn: false, providers: api.PROVIDERS.slice() };
+      return {
+        signedIn: true,
+        provider: "google",
+        user: { displayName: db.profile.about.name || db.owner.displayName, email: db.owner.email },
+        account: { state: db.setup.started ? "ready" : "setup" },
+        fake: true
+      };
+    }
+    function profileChanges(group, data, fields) {
+      return fields.filter(function (k) { return data[k] !== undefined; }).map(function (k) {
+        return { path: group + "." + k, to: data[k] };
+      });
+    }
+
     var mock = {
       kind: "mock",
+
+      // ---- Sign-in (the real one is Google's own consent screen, run by the server; see app/API.md) ----
+
+      getAuth: function () { return respond(authView()); },
+
+      signIn: function (provider) {
+        if (api.PROVIDERS.indexOf(provider) < 0) return fail("provider_unknown");
+        var next = auth.who === "setup" ? "setup" : "owner";
+        if (next !== auth.state || !db.setup) db = MA.mockData.build(options.now, { fresh: next === "setup" });
+        auth.state = next;
+        remember();
+        return respond(authView());
+      },
+
+      signOut: function () {
+        auth.state = "signed_out";
+        remember();
+        return respond(null);
+      },
+
+      // ---- Setup steps for a new owner (SITE_DESIGN.md \u00A75.6) ----
+
+      getSetup: function () { return respond(setupView()); },
+
+      saveSetupStep: function (id, data) {
+        data = data || {};
+        var st = db.setup;
+        if (api.SETUP_STEPS.indexOf(id) < 0) return fail("not_found");
+        if (st.started) return fail("already_started");
+        if (id === "about" || id === "maya") {
+          var fields = id === "about" ? ["name", "calledAs", "language", "timeZone"] : ["nameWithOthers", "tone"];
+          var changes = profileChanges(id, data, fields);
+          if (id === "about" && data.workingHours) {
+            changes.push({ path: "about.workingHours.start", to: data.workingHours.start });
+            changes.push({ path: "about.workingHours.end", to: data.workingHours.end });
+          }
+          var code = checkChanges(db.profile, changes);
+          if (code) return fail(code);
+          changes.forEach(function (c) { api.setPath(db.profile, c.path, c.to); });
+          db.profile.maya.disclosure = "I'm " + db.profile.maya.nameWithOthers + ", an AI assistant working for " + db.profile.about.name.split(" ")[0] + ".";
+        } else if (id === "phone") {
+          var maya = String(data.mayaNumber || "").trim(), own = String(data.ownerNumber || "").trim();
+          if (!PHONE.test(maya) || !PHONE.test(own)) return fail("phone_invalid");
+          if (maya.replace(/ /g, "") === own.replace(/ /g, "")) return fail("numbers_same");
+          if (["spare_phone", "esim"].indexOf(data.kind) < 0) return fail("choice_unknown");
+          st.phone = { mayaNumber: maya, ownerNumber: own, kind: data.kind };
+        } else if (id === "whatsapp") {
+          if (st.steps.phone !== "done") return fail("step_order");
+          if (data.acknowledge !== true) return fail("acknowledge_needed");
+          st.whatsapp.acknowledgedAt = nowIso();
+          st.whatsapp.noticeVersion = String(data.noticeVersion || "");
+          st.whatsapp.pairing = { state: "code", code: "FAKE-1234", issuedAt: nowIso(), expiresAt: new Date(Date.now() + 180000).toISOString() };
+          return respond(setupView()); // the step is done once WhatsApp reports the link
+        } else if (id === "google") {
+          if (data.skip !== true) return fail("use_connect");
+          st.steps.google = "skipped";
+          return respond(setupView());
+        } else if (id === "people") {
+          var list = Array.isArray(data.people) ? data.people : [];
+          for (var i = 0; i < list.length; i++) {
+            var pp = list[i];
+            if (!String(pp.name || "").trim()) return fail("value_empty");
+            if (BIDI.test(pp.name)) return fail("value_has_controls");
+            if (!PHONE.test(String(pp.phone || "").trim())) return fail("phone_invalid");
+            if (!(pp.tier >= 1 && pp.tier <= db.tiers.length)) return fail("choice_unknown");
+          }
+          list.forEach(function (pp) {
+            db.people.push({ id: "p" + (db.people.length + 1), name: String(pp.name).trim(), phone: String(pp.phone).trim(),
+              language: db.profile.about.language, tier: Number(pp.tier), lastContactAt: null, context: "", summary: null });
+          });
+          st.steps.people = list.length ? "done" : "skipped";
+          return respond(setupView());
+        } else if (id === "test") {
+          if (db.status.whatsapp.state !== "linked") return fail("whatsapp_not_linked");
+          st.test.sentAt = nowIso();
+        }
+        st.steps[id] = "done";
+        return respond(setupView());
+      },
+
+      getPairing: function () { return respond(setupView().whatsapp); },
+
+      connectGoogle: function () {
+        db.connections.google = Object.assign({}, db.connections.google, { state: "connected", account: db.owner.email, checkedAt: nowIso() });
+        if (!db.setup.started) db.setup.steps.google = "done";
+        return respond(setupView());
+      },
+
+      startMaya: function () {
+        if (!canStart()) return fail("setup_incomplete");
+        db.setup.started = true;
+        db.status.maya = { state: "running", since: nowIso(), reason: null, applying: null };
+        return respond(authView());
+      },
+
+      // ---- Skills and updates ----
+
+      listSkills: function () { return respond(db.skills); },
+
+      requestSkill: function (id) {
+        var k = db.skills.filter(function (x) { return x.id === id; })[0];
+        if (!k) return fail("not_found");
+        if (k.state !== "available") return fail("not_available");
+        k.state = "requested";
+        return respond(k);
+      },
+
+      getUpdates: function () { return respond(db.updates); },
+
+      // ---- Maya ----
 
       getSession: function () {
         return respond({ owner: db.owner, timeZone: db.profile.about.timeZone, fake: true });
@@ -349,13 +524,21 @@
         },
         setFailNextApply: function (on) { flags.failNextApply = Boolean(on); },
         getFlags: function () { return { failNextApply: flags.failNextApply, unreachable: flags.unreachable }; },
+        setWho: function (who) { auth.who = who === "setup" ? "setup" : "owner"; },
+        linkWhatsappNow: function () { var pr = db.setup.whatsapp.pairing; if (pr) pr.issuedAt = new Date(0).toISOString(); },
         reset: function () {
-          db = MA.mockData.build();
+          db = MA.mockData.build(undefined, { fresh: auth.state === "setup" });
           flags = { failNextApply: false, unreachable: false, lastKnown: null };
           seq = 4;
         }
       }
     };
+    // Signed out: every method but the sign-in ones answers "signed_out", as the server will.
+    api.METHODS.forEach(function (m) {
+      if (m === "getAuth" || m === "signIn" || m === "signOut") return;
+      var inner = mock[m];
+      mock[m] = function () { return auth.state === "signed_out" ? fail("signed_out") : inner.apply(mock, arguments); };
+    });
     return mock;
   }
 

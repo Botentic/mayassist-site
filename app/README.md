@@ -10,6 +10,9 @@ range, e-mail addresses `example.com`), and a yellow banner on every screen says
 
 - Quickest: open `app/index.html` in a browser straight from a checkout. It loads nothing from the internet.
 - Under the real security policy: `npm run serve`, then open http://127.0.0.1:8080/app/.
+- It opens on the **sign-in screen**. The Google button is pretend: pick *Alex* to land in a set-up panel, or
+  *Robin* to walk the seven setup steps a new owner sees (about you, Maya, phone, WhatsApp, Google, people,
+  test message). The preview remembers who is signed in for the tab only; *Sign out* in the header ends it.
 - The banner's **Preview controls** switch Maya between Running, Paused, Held and Can't reach, change WhatsApp's
   state, and make the next change fail to start, so you can see each state the design describes.
 
@@ -22,7 +25,33 @@ range, e-mail addresses `example.com`), and a yellow banner on every screen says
 - `js/api/` the data layer. `contract.js` lists the methods; `mock.js` is the made-up backend; `http.js` talks to
   `mayassist-server`. `index.html` picks one with `<meta name="mayassist-api" content="mock">`: set it to `http`
   when the control plane serves the panel. `API.md` is what the panel expects from the server.
-- `js/views/` one file per screen. `js/app.js` the header, Pause, navigation and routes (`#/people/p2`).
+- `js/views/` one file per screen. `js/app.js` the header, Pause, navigation and routes (`#/people/p2`), and
+  which of the three modes the page is in: sign-in, setup or panel.
+
+## Sign-in
+
+The panel never sees a Google token. "Continue with Google" is a full-page trip to the control plane, which runs
+the OAuth code flow (PKCE, state, nonce) and sets an HttpOnly session cookie; the panel only asks
+`GET /api/v1/auth/session` who is signed in. Any call that answers `signed_out` brings back the sign-in screen
+(`MA.api.guard`). Sign-in asks Google for name and e-mail only; the calendar is a separate, later step.
+
+## Adding a page
+
+A new screen is one file and one script tag, without touching `app.js`:
+
+```js
+MA.addPage({
+  key: "skills",                       // its route (#/skills) and its label key "nav.skills"
+  after: "connections",                // where it goes in the navigation (default: last)
+  view: function (ctx, params, query) { /* return a node built with MA.dom.h */ },
+  strings: { "nav.skills": "Skills and updates" }   // its own English text
+  // optional: phone: true (bottom bar), nav: false (no entry),
+  //           routes: [[/^skills\/([^/]+)$/, "skill", ["id"]]], views: { skill: fn }
+});
+```
+
+`js/views/skills.js` is the worked example. Add its `<script>` after `common.js` and before `app.js` in
+`index.html`, and its route to `tests/panel.test.js` so the tests open it.
 
 ## Not served by GitHub Pages
 

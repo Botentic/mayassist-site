@@ -32,7 +32,7 @@ test("every catalogue string avoids exclamation marks (the design's voice rule)"
 });
 
 test("the made-up and the real backend expose exactly the contract's methods", () => {
-  const mock = MA.api.createMockApi({ latency: 0 });
+  const mock = MA.api.createMockApi({ latency: 0, auth: "owner", storage: null });
   const http = MA.api.createHttpApi({ fetch: () => Promise.reject(new Error("no network in tests")) });
   for (const m of MA.api.METHODS) {
     assert.equal(typeof mock[m], "function", "mock." + m);
@@ -65,7 +65,7 @@ test("the real client calls the paths in app/API.md and turns errors into ApiErr
 // A made-up backend whose timers we run by hand, so the restart is instant and predictable.
 function manualMock() {
   const queue = [];
-  const api = MA.api.createMockApi({ latency: 0, timers: { set: (fn) => queue.push(fn) } });
+  const api = MA.api.createMockApi({ latency: 0, auth: "owner", storage: null, timers: { set: (fn) => queue.push(fn) } });
   api.flush = () => { for (const fn of queue.splice(0)) fn(); }; // runs what is due now, not what that schedules
   return api;
 }
@@ -157,4 +157,63 @@ test("made-up people use the +999 test range and example.com", () => {
   assert.equal(db.fake, true);
   for (const p of db.people) assert.match(p.phone, /^\+999 /);
   assert.match(db.owner.email, /@example\.com$/);
+});
+
+// ---- Sign-in and setup (made-up backend and the real client) ----
+
+test("signed out, every method but sign-in answers signed_out", async () => {
+  const api = MA.api.createMockApi({ latency: 0, storage: null });
+  assert.deepEqual(await api.getAuth(), { signedIn: false, providers: ["google"] });
+  await assert.rejects(api.getStatus(), (e) => e.code === "signed_out");
+  await assert.rejects(api.listSkills(), (e) => e.code === "signed_out");
+  await assert.rejects(api.signIn("facebook"), (e) => e.code === "provider_unknown");
+  const auth = await api.signIn("google");
+  assert.equal(auth.signedIn, true);
+  assert.equal(auth.account.state, "ready");
+  assert.match(auth.user.email, /@example\.com$/);
+  await api.getStatus();
+  await api.signOut();
+  await assert.rejects(api.getStatus(), (e) => e.code === "signed_out");
+});
+
+test("a new owner's setup checks each step and keeps Maya paused until Start", async () => {
+  const api = MA.api.createMockApi({ latency: 0, storage: null, pairMs: 0 });
+  api.preview.setWho("setup");
+  assert.equal((await api.signIn("google")).account.state, "setup");
+  assert.equal((await api.getStatus()).maya.state, "paused");
+  await assert.rejects(api.saveSetupStep("whatsapp", { acknowledge: true }), (e) => e.code === "step_order");
+  await assert.rejects(api.saveSetupStep("phone", { mayaNumber: "+999 555 0100", ownerNumber: "+999 555 0100", kind: "esim" }), (e) => e.code === "numbers_same");
+  await assert.rejects(api.saveSetupStep("about", { timeZone: "Mars/Olympus" }), (e) => e.code === "tz_unknown");
+  await assert.rejects(api.startMaya(), (e) => e.code === "setup_incomplete");
+  await api.saveSetupStep("about", { name: "Robin Example", calledAs: "Robin", language: "en", timeZone: "Europe/London", workingHours: { start: "08:00", end: "16:00" } });
+  await api.saveSetupStep("maya", { nameWithOthers: "Maya", tone: "brief" });
+  await api.saveSetupStep("phone", { mayaNumber: "+999 555 0100", ownerNumber: "+999 555 0199", kind: "spare_phone" });
+  let s = await api.saveSetupStep("whatsapp", { acknowledge: true, noticeVersion: "draft-1" });
+  assert.equal(s.whatsapp.pairing.code, "FAKE-1234");
+  assert.equal((await api.getPairing()).state, "linked");
+  await assert.rejects(api.saveSetupStep("people", { people: [{ name: "Sam", phone: "12", tier: 3 }] }), (e) => e.code === "phone_invalid");
+  await api.saveSetupStep("people", { people: [{ name: "Sam Test", phone: "+999 555 0111", tier: 3 }] });
+  await api.saveSetupStep("google", { skip: true });
+  s = await api.saveSetupStep("test", {});
+  assert.ok(s.test.sentAt);
+  assert.equal(s.canStart, true);
+  assert.equal((await api.startMaya()).account.state, "ready");
+  assert.equal((await api.getStatus()).maya.state, "running");
+  assert.equal((await api.listPeople())[0].name, "Sam Test");
+});
+
+test("the real client starts sign-in as a full-page trip and treats a bare 401 as signed out", async () => {
+  const went = [];
+  const fetch = (url) => Promise.resolve(url.endsWith("/auth/session")
+    ? { ok: false, status: 401, json: () => Promise.resolve(null) }
+    : { ok: true, status: 200, json: () => Promise.resolve({}) });
+  const http = MA.api.createHttpApi({ fetch, navigate: (u) => went.push(u) });
+  http.signIn("google", { returnTo: "/#/people/p 2" });
+  http.connectGoogle({ returnTo: "/#/home" });
+  assert.deepEqual(went, [
+    "/api/v1/auth/google/start?returnTo=%2F%23%2Fpeople%2Fp%202",
+    "/api/v1/connections/google/start?returnTo=%2F%23%2Fhome"
+  ]);
+  await assert.rejects(http.getAuth(), (e) => e.code === "signed_out" && e.status === 401);
+  await assert.rejects(http.signIn("myspace"), (e) => e.code === "provider_unknown");
 });

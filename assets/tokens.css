@@ -15,6 +15,12 @@
   --accent: #3a5bd9;
   --accent-fg: #ffffff;
 
+  /* The home page's lead band: one flat field of the accent family, with its own text colours. */
+  --hero: #2b45c2;
+  --hero-fg: #ffffff;
+  --hero-muted: #dfe5ff;
+  --hero-line: #4f68d6;
+
   /* States. Never used without a word beside them. */
   --ok: #2f855a;        /* Running */
   --needs-you: #b7791f; /* Paused, things waiting for the owner */
@@ -40,6 +46,7 @@
   --radius: 10px;
   --column-site: 680px;
   --column-panel: 720px;
+  --column-wide: 1120px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -51,6 +58,10 @@
     --surface: #1c1c20;
     --accent: #8ea4ff;
     --accent-fg: #141416;
+    --hero: #18224f;
+    --hero-fg: #f2f4ff;
+    --hero-muted: #c3cbf5;
+    --hero-line: #2d3a78;
     --ok: #68d391;
     --needs-you: #f6c56b;
     --info: #8ea4ff;

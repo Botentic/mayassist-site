@@ -158,4 +158,9 @@
       return factsAndEdit(ctx, MA.t("nav.maya"), MA.t("maya.intro"), rows, fields, current, locked);
     });
   };
+
+  // Shared with the setup steps (views/setup.js), which use the same fields and the same early hints.
+  ui.field = field;
+  ui.fieldHint = hint;
+  ui.zoneList = zoneList;
 })(typeof window !== "undefined" ? window : globalThis);

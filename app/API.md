@@ -1,4 +1,4 @@
-# What the owner panel expects from mayassist-server (proposal, v0.1)
+# What the owner panel expects from mayassist-server (proposal, v0.2)
 
 **Status:** proposed by the panel front end on 2026-12-15. Nothing here is verified against a server, because
 the server doesn't exist yet. The server's own design decides; when it differs, change `app/js/api/http.js`
@@ -10,12 +10,17 @@ Source of the needs: `_design/SITE_DESIGN.md` §2, §5 and §9.
 ## Ground rules
 
 - **One origin.** The control plane serves the panel's files and the API from the same host
-  (proposed: `app.mayassist.ai`). The panel calls `/api/v1/...` with the session cookie
-  (`HttpOnly; Secure; SameSite=Strict`). No token is kept in JavaScript.
+  (proposed: `app.mayassist.ai`), never a tenant pod. The panel calls `/api/v1/...` with the session cookie
+  (`__Host-` prefix, `HttpOnly; Secure; SameSite=Lax; Path=/`). No token is kept in JavaScript.
+  Lax, not Strict: the first page after Google sends the owner back is a cross-site navigation, and a
+  Strict cookie would not be sent on it. Writes are still protected by the CSRF header below.
+- **Signed out.** Any call without a valid session answers `401 { "error": { "code": "signed_out" } }`.
+  The panel then shows its sign-in screen with "You were signed out". A bare 401 is read the same way.
 - **CSRF.** Every non-GET request carries `X-Mayassist-CSRF: 1`; the server refuses writes without it
   (a cross-site form can't set a custom header).
 - **Step-up.** Approve, delete, support grants and API tokens need a fresh sign-in. The server answers
-  `401 { "error": { "code": "step_up_required" } }`; re-authentication UI is not built yet.
+  `401 { "error": { "code": "step_up_required" } }`; re-authentication UI is not built yet. With Google,
+  a step-up is a new trip with `prompt=login` (or `max_age=0`) and a check of `auth_time` in the ID token.
 - **Errors.** Any non-2xx answer is `{ "error": { "code": "<code>", "message": "<for logs>" } }`. The panel shows
   its own words for each `code` (catalogue keys `error.<code>` in `app/js/core/strings.js`), never `message`.
 - **Times** are ISO 8601 in UTC. The panel shows them in the owner's time zone, which the server returns.
@@ -53,6 +58,72 @@ Source of the needs: `_design/SITE_DESIGN.md` §2, §5 and §9.
 | DELETE | `/support-access` | | the same shape |
 | POST | `/data/export` | `{}` | `202`, receipt by e-mail |
 | POST | `/data/delete` | `{}` | `202`, receipt by e-mail |
+
+## Sign-in (Google)
+
+Owners sign in with Google only, for now. The panel shows one button per provider that `GET /auth/session`
+lists. Sign-in is the OAuth 2.0 authorization code flow with PKCE, run entirely by the server:
+
+1. The panel sends the browser to `GET /api/v1/auth/google/start?returnTo=<path>` (a full-page trip, not fetch).
+   `returnTo` is a panel path such as `/#/people/p2`. **The server accepts only paths that start with a single
+   `/` and are not `//` or `/\\`**, and falls back to `/` otherwise, so the parameter can't send anyone elsewhere.
+2. The server makes `state`, `nonce` and a PKCE verifier, keeps them in a short-lived signed cookie, and redirects
+   to Google with scopes **`openid email profile` only**. Calendar access is never asked for here.
+3. Google returns to `GET /api/v1/auth/google/callback`. The server checks `state`, swaps the code (with the
+   verifier), validates the ID token (issuer, audience, expiry, `nonce`, `email_verified`), then finds the owner
+   by Google's stable `sub` (not by e-mail, which can change). No match: no account is created; the browser
+   lands on the sign-in screen with `error=not_invited` while the pilot is invitation-only.
+4. The server sets the session cookie and redirects to `returnTo`. Google's tokens are not kept for sign-in.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/auth/session` | | Signed out: `{ signedIn: false, providers: ["google"] }`. Signed in: `{ signedIn: true, provider: "google", user: { displayName, email }, account: { state: "setup"\|"ready" } }` |
+| GET | `/auth/google/start?returnTo=` | | `302` to Google |
+| GET | `/auth/google/callback` | | `302` to `returnTo` with the session cookie set |
+| POST | `/auth/sign-out` | `{}` | `204`. Ends this session on the server, not only the cookie |
+
+`account.state` is `setup` until the owner presses Start Maya; the panel then shows the setup steps instead
+of the panel. Sessions: short idle timeout (proposed 12 h) and an absolute limit (proposed 7 days), rotated on
+sign-in. Owner, Google `sub` and sessions live in the control plane, never in a tenant pod.
+
+**Owner to do (not done by the front end):** create the Google Cloud project and the OAuth client for
+`app.mayassist.ai`, set the consent screen and its privacy-policy link, and put the client ID and secret in
+the server's secret store. Calendar access (step 5 of setup) needs Google's verification for the
+`calendar.events` scope before the app leaves Testing mode, where refresh tokens lapse after 7 days.
+
+## Setup steps (new owner)
+
+The order is `about`, `maya`, `phone`, `whatsapp`, `google`, `people`, `test` (`contract.js` `SETUP_STEPS`);
+`google` and `people` can be skipped. Each step is saved as the owner finishes it.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/setup` | | Setup (below) |
+| PUT | `/setup/steps/about` | `{ name, calledAs, language, timeZone, workingHours: { start, end } }` | Setup. Same checks as a proposal |
+| PUT | `/setup/steps/maya` | `{ nameWithOthers, tone }` | Setup. The disclosure line is built by the server and locked |
+| PUT | `/setup/steps/phone` | `{ mayaNumber, ownerNumber, kind: "spare_phone"\|"esim" }` | Setup. `phone_invalid`, `numbers_same` |
+| PUT | `/setup/steps/whatsapp` | `{ acknowledge: true, noticeVersion }` | Setup with a pairing code. Records the notice version and time. `step_order` before `phone` |
+| GET | `/setup/whatsapp/pairing` | | `{ state, acknowledgedAt, pairing: { state: "code"\|"linked", code, issuedAt, expiresAt } }`. The panel polls it every 3 s |
+| GET | `/connections/google/start?returnTo=` | | Full-page trip to Google for `calendar.events`; back to `returnTo`. Same `returnTo` rule as sign-in |
+| PUT | `/setup/steps/google` | `{ skip: true }` | Setup. Connecting is the trip above, never this call |
+| PUT | `/setup/steps/people` | `{ people: [{ name, phone, tier }] }` | Setup. An empty list marks the step skipped. Nothing is sent to anyone |
+| PUT | `/setup/steps/test` | `{}` | Setup. Maya sends her opening line to `ownerNumber` only. `whatsapp_not_linked` |
+| POST | `/setup/start` | `{}` | The `/auth/session` answer with `account.state: "ready"`. Maya goes from paused to running. `setup_incomplete` |
+
+**Setup**: `{ steps: [{ id, state: "todo"|"done"|"skipped", optional }], about, maya, phone, whatsapp: { state,
+acknowledgedAt, pairing }, google: { state, account, scopes }, people: [{ id, name, phone, tier }], tiers,
+test: { sentAt, line }, canStart, started }`.
+
+The pairing code comes from Maya's pod through the in-pod agent's outbound connection (the pod takes no inbound
+connections). The WhatsApp notice's wording is a draft (`noticeVersion: "draft-1"`) until Ori decides it.
+
+## Skills and updates
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/skills` | | `[{ id, name, summary, state: "on"\|"available"\|"requested"\|"coming", uses: [string] }]` |
+| POST | `/skills/{id}/request` | `{}` | The skill, `state: "requested"`. Never turns a skill on by itself: a new power for Maya goes through Mayassist's check. `not_available` |
+| GET | `/updates` | | `{ current: { version, since }, next: { version, at, notes: [string] } \| null, history: [{ version, at, notes }] }` |
 
 ## Shapes
 
@@ -106,9 +177,11 @@ Editable paths today: `about.name`, `about.calledAs`, `about.language`, `about.t
   token, mapped to these codes or new ones (each new one needs a line in `strings.js`).
 - Error codes: `network`, `unreachable`, `maya_held`, `busy`, `not_found`, `not_waiting`, `locked`,
   `not_editable`, `no_changes`, `conflict`, `not_applied`, `value_empty`, `value_too_long`, `choice_unknown`,
-  `http_401`, `http_403`. Missing: `step_up_required` (comes with sign-in).
+  `http_401`, `http_403`, `signed_out`, `provider_unknown`, `phone_invalid`, `numbers_same`, `step_order`,
+  `acknowledge_needed`, `whatsapp_not_linked`, `setup_incomplete`, `already_started`, `not_available`,
+  `use_connect`, `tz_unknown`, `clock_invalid`, `hours_order`, `value_has_controls`. Missing: `step_up_required`.
 
 ## Not covered yet
 
-Sign-in and step-up screens, onboarding (WhatsApp pairing stream, Google consent), editing people and tiers,
-delegates, API tokens, plugins and skills, the waitlist form.
+Step-up screens, editing people and tiers after setup, delegates, API tokens for other models, plugins from
+other developers, the waitlist form, and a QR code as an alternative to the WhatsApp pairing code.

@@ -126,7 +126,8 @@ function lum(hex) {
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const PAIRS = [
   ["fg", "bg"], ["muted", "bg"], ["accent", "bg"], ["fg", "surface"], ["muted", "surface"], ["accent", "surface"],
-  ["accent-fg", "accent"], ["danger", "surface"], ["accent-fg", "danger"]
+  ["accent-fg", "accent"], ["danger", "surface"], ["accent-fg", "danger"],
+  ["hero-fg", "hero"], ["hero-muted", "hero"]
 ];
 const rows = [];
 for (const [mode, t] of [["light", light], ["dark", dark]]) {

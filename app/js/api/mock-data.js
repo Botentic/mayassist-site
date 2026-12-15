@@ -6,8 +6,10 @@
   "use strict";
   var MA = root.MA = root.MA || {};
 
-  function build(now) {
+  /** fresh: a new owner who has just signed in and not set Maya up yet (the setup steps' starting point). */
+  function build(now, opts) {
     now = now || Date.now();
+    opts = opts || {};
     var min = 60 * 1000, hour = 60 * min, dayMs = 24 * hour;
     function ago(ms) { return new Date(now - ms).toISOString(); }
     function ahead(ms) { return new Date(now + ms).toISOString(); }
@@ -99,9 +101,85 @@
         statusNote: "We changed Maya's tone to warm (change 2)." }
     ];
 
+    var skills = [
+      { id: "booking", name: "Booking meetings", state: "on",
+        summary: "Finds a time that works with each person and books it once the details are confirmed.",
+        uses: ["Your calendar: free and busy times, and the events Maya books"] },
+      { id: "reminders", name: "Reminders", state: "on",
+        summary: "Reminds people of plans the day before, and you when something is waiting for you.",
+        uses: ["The meetings Maya has booked"] },
+      { id: "follow_ups", name: "Follow-ups", state: "on",
+        summary: "Follows up once when someone hasn't answered, then tells you.",
+        uses: [] },
+      { id: "group_plans", name: "Group plans", state: "available",
+        summary: "Finds one time for three or more people, each still in their own chat.",
+        uses: ["Your calendar: free and busy times"] },
+      { id: "email", name: "E-mail replies", state: "coming",
+        summary: "Drafts replies to e-mail about scheduling, for you to send.",
+        uses: ["Your Gmail: messages about meetings"] },
+      { id: "tables", name: "Restaurant tables", state: "coming",
+        summary: "Asks you first, then books a table where the restaurant allows it.",
+        uses: [] }
+    ];
+
+    var updates = {
+      current: { version: "0.7.0-preview", since: ago(6 * dayMs) },
+      next: { version: "0.8.0-preview", at: ahead(1 * dayMs + 2 * hour),
+        notes: ["Maya answers in the language each person writes in.", "Faster replies when your calendar is busy."] },
+      history: [
+        { version: "0.7.0-preview", at: ago(6 * dayMs), notes: ["Reminders the day before a meeting."] },
+        { version: "0.6.2-preview", at: ago(20 * dayMs), notes: ["Fixes a time-zone mix-up in confirmations."] }
+      ]
+    };
+
+    var doneSetup = {
+      steps: { about: "done", maya: "done", phone: "done", whatsapp: "done", google: "done", people: "done", test: "done" },
+      phone: { mayaNumber: "+999 555 0100", ownerNumber: "+999 555 0199", kind: "spare_phone" },
+      whatsapp: { acknowledgedAt: ago(21 * dayMs), noticeVersion: "draft-1", pairing: null },
+      test: { sentAt: ago(21 * dayMs) },
+      started: true
+    };
+
+    if (opts.fresh) {
+      return {
+        fake: true,
+        owner: { displayName: "Robin", email: "robin@example.com" },
+        status: {
+          maya: { state: "paused", since: ago(2 * min), reason: null, applying: null },
+          whatsapp: { state: "not_linked", since: ago(2 * min) },
+          lastHeardAt: ago(20 * 1000)
+        },
+        people: [], tiers: tiers, activity: [], bookings: [], reminders: [],
+        profile: {
+          about: { name: "Robin Example", calledAs: "Robin", language: "en", timeZone: "", workingHours: { start: "09:00", end: "18:00" } },
+          maya: { nameWithOthers: "Maya", tone: "warm", disclosure: "I'm Maya, an AI assistant working for Robin." },
+          version: 1
+        },
+        proposals: [], reports: [],
+        connections: {
+          whatsapp: { state: "not_linked", number: null, since: null },
+          google: { state: "not_connected", account: null, checkedAt: null,
+            scopes: [{ id: "calendar.events", why: "Read your events to find free times, and add the meetings Maya books." }] }
+        },
+        support: { grant: null, audit: [] },
+        skills: skills.map(function (k) { return Object.assign({}, k, { state: k.state === "on" ? "on" : k.state }); }),
+        updates: { current: { version: "0.7.0-preview", since: ago(2 * min) }, next: null, history: [] },
+        setup: {
+          steps: { about: "todo", maya: "todo", phone: "todo", whatsapp: "todo", google: "todo", people: "todo", test: "todo" },
+          phone: { mayaNumber: "", ownerNumber: "", kind: "" },
+          whatsapp: { acknowledgedAt: null, noticeVersion: null, pairing: null },
+          test: { sentAt: null },
+          started: false
+        }
+      };
+    }
+
     return {
       fake: true,
       owner: { displayName: "Alex", email: "alex@example.com" },
+      skills: skills,
+      updates: updates,
+      setup: doneSetup,
       status: {
         maya: { state: "running", since: ago(5 * hour), reason: null, applying: null },
         whatsapp: { state: "linked", since: ago(20 * dayMs) },

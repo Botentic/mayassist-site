@@ -8,6 +8,9 @@
   MA.api = MA.api || {};
 
   MA.api.METHODS = [
+    "getAuth", "signIn", "signOut",
+    "getSetup", "saveSetupStep", "getPairing", "connectGoogle", "startMaya",
+    "listSkills", "requestSkill", "getUpdates",
     "getSession", "getStatus", "pause", "resume",
     "listNeedsYou", "listActivity", "listPeople", "getPerson",
     "getProfile", "listProposals", "getProposal", "propose", "approve", "decline", "rollBack",
@@ -33,6 +36,12 @@
 
   MA.api.MAYA_STATES = ["running", "paused", "applying", "held", "unreachable"];
   MA.api.WHATSAPP_STATES = ["linked", "down", "not_linked"];
+  /** How owners sign in. Google only for now; the panel shows one button per provider the server lists. */
+  MA.api.PROVIDERS = ["google"];
+  /** The setup steps, in order (SITE_DESIGN.md \u00A75.6). "people" and "google" can be skipped. */
+  MA.api.SETUP_STEPS = ["about", "maya", "phone", "whatsapp", "google", "people", "test"];
+  MA.api.SETUP_OPTIONAL = ["google", "people"];
+  MA.api.SKILL_STATES = ["on", "available", "requested", "coming"];
   MA.api.PROPOSAL_STATES = ["checking", "check_failed", "waiting", "applying", "applied", "rolled_back", "declined"];
 
   function ApiError(code, message, status) {

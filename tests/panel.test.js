@@ -11,7 +11,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const opened = [];
 test.afterEach(() => { while (opened.length) opened.pop().close(); }); // also closes windows of failed tests
 
-async function openPanel(hash) {
+async function openPanel(hash, mockOptions) {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on("jsdomError", (e) => errors.push(e.message));
@@ -22,12 +22,13 @@ async function openPanel(hash) {
     url: "file://" + FILE + (hash || "#/home"),
     virtualConsole: vc,
     beforeParse(w) {
-      w.MAYASSIST_MOCK_OPTIONS = { latency: 0, applyMs: 60, checkMs: 20 };
+      w.MAYASSIST_MOCK_OPTIONS = Object.assign({ latency: 0, applyMs: 60, checkMs: 20, pairMs: 30, auth: "owner", storage: null }, mockOptions);
       w.confirm = () => { throw new Error("the panel must not use window.confirm"); };
     }
   });
   opened.push(dom.window);
-  await waitFor(dom.window, () => dom.window.document.getElementById("pause-maya") && dom.window.document.getElementById("main").getAttribute("data-rendered"));
+  const panelMode = !mockOptions || !mockOptions.auth || mockOptions.auth === "owner";
+  await waitFor(dom.window, () => (!panelMode || dom.window.document.getElementById("pause-maya")) && dom.window.document.getElementById("main").getAttribute("data-rendered") && !dom.window.document.querySelector("#main .loading"));
   return { dom, w: dom.window, doc: dom.window.document, errors };
 }
 
@@ -51,7 +52,7 @@ async function go(p, hash) {
 
 const ROUTES = ["#/home", "#/activity", "#/activity?person=p2&days=30", "#/people", "#/people/p1", "#/people/p2",
   "#/people/p3", "#/people/p5", "#/about", "#/maya", "#/changes", "#/changes/c1", "#/changes/c2", "#/changes/c3",
-  "#/connections", "#/reports", "#/reports/new?activity=a1", "#/settings", "#/support", "#/more"];
+  "#/connections", "#/skills", "#/reports", "#/reports/new?activity=a1", "#/settings", "#/support", "#/more"];
 
 test("every screen renders with a heading, a title, no missing strings and no errors", async () => {
   const p = await openPanel();
@@ -175,4 +176,81 @@ test("an urgent report offers Pause on the same screen", async () => {
   p.doc.querySelector("#main form").dispatchEvent(new p.w.Event("submit", { cancelable: true }));
   await waitFor(p.w, () => p.w.location.hash === "#/reports" && /Report 2/.test(p.doc.getElementById("main").textContent));
   p.w.close();
+});
+
+// ---- Sign-in, setup, and screens added with MA.addPage ----
+
+test("signed out: the sign-in screen shows no Maya state, and signing in opens the panel", async () => {
+  const p = await openPanel("#/people", { auth: "signed_out" });
+  assert.equal(p.doc.body.getAttribute("data-mode"), "signin");
+  assert.equal(p.doc.getElementById("pause-maya"), null);
+  assert.match(p.doc.querySelector("#main h1").textContent, /Sign in to your Maya/);
+  assert.match(p.doc.getElementById("main").textContent, /only your name, e-mail address and profile picture/);
+  p.doc.getElementById("signin-google").click();
+  await waitFor(p.w, () => p.doc.body.getAttribute("data-mode") === "panel" && p.doc.getElementById("pause-maya") && /People/.test(p.doc.querySelector("#main h1").textContent));
+  assert.match(p.doc.getElementById("account").textContent, /Alex Sample/);
+  p.doc.getElementById("sign-out").click();
+  await waitFor(p.w, () => p.doc.body.getAttribute("data-mode") === "signin");
+  assert.deepEqual(p.errors, []);
+});
+
+test("a lapsed session goes back to sign-in and says why", async () => {
+  const p = await openPanel();
+  await p.w.MA.app.ctx.api.signOut();
+  await p.w.MA.app.refreshStatus();
+  await waitFor(p.w, () => p.doc.body.getAttribute("data-mode") === "signin");
+  assert.match(p.doc.getElementById("main").textContent, /You were signed out/);
+});
+
+test("a new owner goes through every setup step, starts Maya and lands on Home", async () => {
+  const p = await openPanel("#/home", { auth: "setup" });
+  const main = p.doc.getElementById("main");
+  const step = () => main.querySelector("#setup-step-title").textContent;
+  const primary = () => main.querySelector(".setup-step .button.primary");
+  const submit = () => main.querySelector(".setup-step form").dispatchEvent(new p.w.Event("submit", { cancelable: true }));
+  assert.equal(p.doc.body.getAttribute("data-mode"), "setup");
+  assert.equal(step(), "About you");
+  main.querySelector("#f-about-timeZone").value = "Europe/London";
+  submit();
+  await waitFor(p.w, () => step() === "Your Maya");
+  submit();
+  await waitFor(p.w, () => step() === "Maya's phone");
+  main.querySelector("#maya-number").value = "+999 555 0100";
+  main.querySelector("#owner-number").value = "+999 555 0100";
+  submit();
+  await waitFor(p.w, () => /different from your own/.test(main.textContent));
+  main.querySelector("#owner-number").value = "+999 555 0199";
+  submit();
+  await waitFor(p.w, () => step() === "WhatsApp");
+  primary().click();
+  assert.match(main.textContent, /tick the box/);
+  main.querySelector("#wa-ack").click();
+  primary().click();
+  await waitFor(p.w, () => /FAKE-1234/.test(main.textContent));
+  assert.equal(main.querySelector(".pair-code bdi").getAttribute("dir"), "ltr");
+  await waitFor(p.w, () => /linked to WhatsApp/.test(main.textContent), 4000);
+  primary().click();
+  await waitFor(p.w, () => step() === "Google Calendar");
+  primary().click();
+  await waitFor(p.w, () => step() === "People");
+  [...main.querySelectorAll(".setup-step button")].find((b) => b.textContent === "Skip for now").click();
+  await waitFor(p.w, () => step() === "Test and start");
+  [...main.querySelectorAll(".setup-step button")].find((b) => b.textContent === "Send me a test message").click();
+  await waitFor(p.w, () => /Sent to/.test(main.textContent) && !p.doc.getElementById("start-maya").disabled);
+  p.doc.getElementById("start-maya").click();
+  await waitFor(p.w, () => p.doc.body.getAttribute("data-mode") === "panel" && p.doc.getElementById("pause-maya") && /Good (morning|afternoon|evening), Robin/.test((main.querySelector("h1") || {}).textContent || ""));
+  assert.match(p.doc.getElementById("states").textContent, /Running/);
+  assert.deepEqual(p.errors, []);
+});
+
+test("a screen added with MA.addPage gets a route and a place in the navigation", async () => {
+  const p = await openPanel("#/skills");
+  const keys = p.w.MA.NAV.map((n) => n.key);
+  assert.equal(keys[keys.indexOf("connections") + 1], "skills");
+  assert.match(p.doc.querySelector("#main h1").textContent, /Skills and updates/);
+  assert.ok(p.doc.querySelector('#nav a[href="#/skills"][aria-current="page"]'));
+  const ask = [...p.doc.querySelectorAll("#main button")].find((b) => b.textContent === "Ask to turn this on");
+  ask.click();
+  await waitFor(p.w, () => /Asked for/.test(p.doc.getElementById("main").textContent));
+  assert.deepEqual(p.errors, []);
 });

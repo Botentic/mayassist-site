@@ -17,7 +17,7 @@
     }
     return Promise.resolve([
       h("h1", null, MA.t("nav.settings")),
-      later("settings.security", "settings.securityText"),
+      ui.section(MA.t("settings.security"), [ui.signedInAs(ctx.auth), h("p", { class: "muted" }, MA.t("settings.securityText"))]),
       later("settings.delegates", "settings.delegatesText"),
       later("settings.apiAccess", "settings.apiAccessText"),
       ui.section(MA.t("settings.export"), [h("p", null, MA.t("settings.exportText")), dataButton("settings.exportButton", "requestExport")]),

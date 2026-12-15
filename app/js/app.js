@@ -34,6 +34,18 @@
     [/^more$/, "more", "more"]
   ];
 
+  // Screens added from their own files with MA.addPage (views/common.js).
+  (MA.pages || []).forEach(function (pg) {
+    if (!/^[a-z][a-z0-9-]*$/.test(pg.key)) throw new Error("MA.addPage: key '" + pg.key + "' must be lower-case letters, digits and hyphens");
+    if (pg.nav !== false) {
+      var at = -1;
+      MA.NAV.forEach(function (n, i) { if (n.key === pg.after) at = i; });
+      MA.NAV.splice(at >= 0 ? at + 1 : MA.NAV.length, 0, { key: pg.key, route: pg.key, phone: Boolean(pg.phone) });
+    }
+    ROUTES.push([new RegExp("^" + pg.key + "$"), pg.key, pg.key]);
+    (pg.routes || []).forEach(function (r) { ROUTES.push([r[0], r[1], pg.key, r[2]]); });
+  });
+
   function parseHash(hash) {
     var raw = (hash || "").replace(/^#\/?/, "");
     var qIndex = raw.indexOf("?");
@@ -61,17 +73,22 @@
   }
 
   function start() {
-    var api = MA.api.choose(doc);
+    var mode = "";
+    var api = MA.api.guard(MA.api.choose(doc), function () {
+      // A lapsed session: go back to the sign-in screen, once.
+      if (mode !== "signin") applyAuth({ signedIn: false, providers: MA.api.PROVIDERS.slice() }, { lapsed: true });
+    });
     var els = {
       banner: doc.getElementById("preview"),
       states: doc.getElementById("states"),
       pauseArea: doc.getElementById("pause-area"),
+      account: doc.getElementById("account"),
       headerNote: doc.getElementById("header-note"),
       nav: doc.getElementById("nav"),
       main: doc.getElementById("main")
     };
     var ctx = {
-      api: api, session: null, status: null, tz: "UTC",
+      api: api, auth: null, session: null, status: null, tz: "UTC",
       navigate: function (hash) { if (root.location.hash === hash) render(true); else root.location.hash = hash; },
       refreshStatus: refreshStatus,
       pauseMaya: function () { doPause(); },
@@ -114,7 +131,7 @@
 
     function renderHeader() {
       var s = ctx.status;
-      if (!s) return;
+      if (!s || mode !== "panel") return;
       if (s.maya.state !== "paused") confirmingResume = false;
       var key = [s.maya.state, s.maya.since, s.whatsapp.state, s.lastHeardAt && s.maya.state === "unreachable" ? s.lastHeardAt : "", confirmingResume, s.maya.reason && s.maya.reason.code].join("|");
       if (key === lastHeaderKey) return;
@@ -182,7 +199,9 @@
     }
 
     function refreshStatus() {
-      return api.getStatus().then(setStatus, function () {
+      if (mode !== "panel") return Promise.resolve();
+      return api.getStatus().then(setStatus, function (err) {
+        if (err && err.code === "signed_out") return;
         // The panel itself can't reach the control plane: keep the last state and say so.
         if (ctx.status) {
           ctx.status = Object.assign({}, ctx.status, { maya: { state: "unreachable" }, lastKnown: { state: ctx.status.maya.state }, lastHeardAt: ctx.status.readAt });
@@ -195,7 +214,7 @@
     doc.addEventListener("keydown", function (e) {
       if (e.altKey && e.shiftKey && (e.key === "P" || e.key === "p" || e.code === "KeyP")) {
         e.preventDefault();
-        if (!ctx.status) return;
+        if (mode !== "panel" || !ctx.status) return;
         if (ctx.status.maya.state === "paused") askResume(); else doPause();
       }
     });
@@ -226,9 +245,14 @@
       doc.title = (text ? text + " \u00B7 " : "") + MA.t("app.title");
     }
 
-    function render(focus) {
+    function leave() {
       leaveFns.forEach(function (fn) { try { fn(); } catch (e) { /* keep going */ } });
       leaveFns = [];
+    }
+
+    function render(focus) {
+      if (mode !== "panel") return;
+      leave();
       var route = parseHash(root.location.hash);
       var token = ++renderToken;
       renderNav(route.section);
@@ -271,7 +295,7 @@
       fail.addEventListener("change", function () { api.preview.setFailNextApply(fail.checked); });
       d.append(els.banner, [
         h("p", null, h("strong", null, MA.t("preview.title")), " ", MA.t("preview.text")),
-        h("details", null,
+        h("details", { class: "panel-only" },
           h("summary", null, MA.t("preview.controls")),
           h("div", { class: "preview-controls" },
             h("label", { for: "pv-maya" }, MA.t("preview.mayaLabel")), mayaSelect,
@@ -279,7 +303,7 @@
             h("span", null, fail, " ", h("label", { for: "pv-fail" }, MA.t("preview.failNext"))),
             h("button", { class: "button", type: "button", on: { click: function () {
               api.preview.reset(); fail.checked = false; mayaSelect.value = "running"; waSelect.value = "linked";
-              refreshStatus().then(function () { render(false); });
+              api.getAuth().then(function (auth) { applyAuth(auth); });
             } } }, MA.t("preview.reset"))))
       ]);
     }
@@ -295,25 +319,90 @@
       });
     });
 
+    // ---- Signed out, setting up, or the panel ----
+
+    var pollTimer = null;
+    var hashListening = false;
+
+    function setMode(next) {
+      mode = next;
+      doc.body.setAttribute("data-mode", next);
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      leave();
+      lastHeaderKey = "";
+      confirmingResume = false;
+      d.clear(els.states);
+      d.clear(els.pauseArea);
+      d.clear(els.nav);
+      els.headerNote.hidden = true;
+    }
+
+    function showScreen(content, focus) {
+      d.clear(els.main);
+      d.append(els.main, content);
+      setTitle();
+      els.main.setAttribute("data-rendered", String(++renderToken));
+      if (focus) els.main.focus();
+    }
+
+    function renderAccount() {
+      d.clear(els.account);
+      var area = V.accountArea(ctx, ctx.auth, function () {
+        applyAuth({ signedIn: false, providers: MA.api.PROVIDERS.slice() }, { focus: true });
+      });
+      if (area) els.account.appendChild(area);
+    }
+
+    /** Show what fits the sign-in state: the sign-in screen, the setup steps, or the panel. */
+    function applyAuth(auth, opts) {
+      opts = opts || {};
+      ctx.auth = auth;
+      if (!auth.signedIn) {
+        setMode("signin");
+        renderAccount();
+        showScreen(V.signIn(ctx, auth, { lapsed: opts.lapsed, onAuth: function (next) { applyAuth(next, { focus: true }); } }), opts.focus || opts.lapsed);
+        return;
+      }
+      if (auth.account && auth.account.state === "setup") {
+        setMode("setup");
+        renderAccount();
+        showScreen(h("p", { class: "loading", role: "status" }, MA.t("loading")), false);
+        V.setup(ctx, { onStarted: function (next) { applyAuth(next, { focus: true, started: true }); } }).then(function (content) {
+          if (mode === "setup") showScreen(content, opts.focus);
+        }, showFatal);
+        return;
+      }
+      setMode("panel");
+      renderAccount();
+      Promise.all([api.getSession(), api.getStatus()]).then(function (r) {
+        if (mode !== "panel") return;
+        ctx.session = r[0];
+        ctx.tz = r[0].timeZone || "UTC";
+        setStatus(r[1]);
+        if (!hashListening) {
+          hashListening = true;
+          root.addEventListener("hashchange", function () {
+            // Only "#/..." is a route; skip links and other anchors leave the screen as it is.
+            if (/^#\//.test(root.location.hash) || !root.location.hash) render(true);
+          });
+        }
+        if (opts.started && root.location.hash !== "#/home") root.location.hash = "#/home"; // the hashchange renders it
+        else render(Boolean(opts.focus));
+        pollTimer = setInterval(refreshStatus, api.kind === "mock" ? 3000 : 15000);
+      }, showFatal);
+    }
+
+    function showFatal(err) {
+      if (err && err.code === "signed_out") return; // the guard has already shown the sign-in screen
+      showScreen([h("h1", null, MA.t("error.title")), ui.errorCard(err, function () { root.location.reload(); })], false);
+    }
+
     // ---- Start ----
 
     renderPreview();
-    Promise.all([api.getSession(), api.getStatus()]).then(function (r) {
-      ctx.session = r[0];
-      ctx.tz = r[0].timeZone || "UTC";
-      setStatus(r[1]);
-      root.addEventListener("hashchange", function () {
-        // Only "#/..." is a route; skip links and other anchors leave the screen as it is.
-        if (/^#\//.test(root.location.hash) || !root.location.hash) render(true);
-      });
-      render(false);
-      setInterval(refreshStatus, api.kind === "mock" ? 3000 : 15000);
-    }, function (err) {
-      d.clear(els.main);
-      d.append(els.main, [h("h1", null, MA.t("error.title")), ui.errorCard(err, function () { root.location.reload(); })]);
-    });
+    api.getAuth().then(function (auth) { applyAuth(auth); }, showFatal);
 
-    MA.app = { ctx: ctx, render: render, refreshStatus: refreshStatus };
+    MA.app = { ctx: ctx, render: render, refreshStatus: refreshStatus, applyAuth: applyAuth };
   }
 
   MA.parseHash = parseHash;

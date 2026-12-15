@@ -29,7 +29,7 @@
         return res.json().catch(function () { return null; }).then(function (data) {
           if (res.ok) return data;
           var err = (data && data.error) || {};
-          throw new api.ApiError(err.code || "http_" + res.status, err.message, res.status);
+          throw new api.ApiError(err.code || (res.status === 401 ? "signed_out" : "http_" + res.status), err.message, res.status);
         });
       }, function () {
         throw new api.ApiError("network", "The panel couldn't reach Mayassist.");
@@ -42,8 +42,31 @@
     }
     function id(x) { return encodeURIComponent(String(x)); }
 
+    // Sign-in and connecting Google are full-page trips to Google's own consent screen, run by the server
+    // (authorization code flow with PKCE, state and nonce). The panel only starts the trip; it never sees a
+    // Google token. returnTo is a path inside the panel; the server must accept only its own paths.
+    var go = options.navigate || function (url) { root.location.assign(url); };
+    function trip(path, returnTo) {
+      go(base + path + q({ returnTo: returnTo || "/" }));
+      return new Promise(function () { /* the page is leaving */ });
+    }
+
     return {
       kind: "http",
+      getAuth: function () { return request("GET", "/auth/session"); },
+      signIn: function (provider, opts) {
+        if (api.PROVIDERS.indexOf(provider) < 0) return Promise.reject(new api.ApiError("provider_unknown"));
+        return trip("/auth/" + id(provider) + "/start", (opts || {}).returnTo);
+      },
+      signOut: function () { return request("POST", "/auth/sign-out", {}); },
+      getSetup: function () { return request("GET", "/setup"); },
+      saveSetupStep: function (step, data) { return request("PUT", "/setup/steps/" + id(step), data || {}); },
+      getPairing: function () { return request("GET", "/setup/whatsapp/pairing"); },
+      connectGoogle: function (opts) { return trip("/connections/google/start", (opts || {}).returnTo); },
+      startMaya: function () { return request("POST", "/setup/start", {}); },
+      listSkills: function () { return request("GET", "/skills"); },
+      requestSkill: function (skillId) { return request("POST", "/skills/" + id(skillId) + "/request", {}); },
+      getUpdates: function () { return request("GET", "/updates"); },
       getSession: function () { return request("GET", "/session"); },
       getStatus: function () { return request("GET", "/status"); },
       pause: function () { return request("POST", "/maya/pause", {}); },

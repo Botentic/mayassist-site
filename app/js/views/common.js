@@ -6,6 +6,26 @@
   var V = MA.views = MA.views || {};
   var ui = V.ui = {};
 
+  /**
+   * Extending the panel: a screen in its own file registers itself here, and app.js adds its route and its
+   * navigation entry. Example (views/skills.js):
+   *   MA.addPage({ key: "skills", after: "connections", view: function (ctx, params, query) { ... },
+   *                routes: [[/^skills\/([^/]+)$/, "skill", ["id"]]], strings: { "nav.skills": "Skills" } });
+   * key: the route and the "nav.<key>" label. after: the entry it follows in the navigation (default: last).
+   * phone: true to put it in the phone's bottom bar (keep that bar to five). nav: false for a route with no entry.
+   * routes: extra patterns as [regex, viewName, paramNames]; views: their functions by name.
+   * strings: the page's own English strings, added to the catalogue.
+   */
+  MA.pages = MA.pages || [];
+  MA.addPage = function (page) {
+    if (!page || !page.key || typeof page.view !== "function") throw new Error("MA.addPage: key and view are required");
+    if (V[page.key]) throw new Error("MA.addPage: '" + page.key + "' already exists");
+    V[page.key] = page.view;
+    Object.keys(page.views || {}).forEach(function (name) { V[name] = page.views[name]; });
+    Object.assign(MA.strings, page.strings || {});
+    MA.pages.push(page);
+  };
+
   ui.section = function (title, children, opts) {
     opts = opts || {};
     var id = "s-" + Math.random().toString(36).slice(2, 8);
