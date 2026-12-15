@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<!-- Which backend: "mock" = made-up data in the browser (this repo's default); "http" = mayassist-server. -->
+<meta name="mayassist-api" content="mock">
+<title>Owner panel · Mayassist</title>
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/panel.css">
+</head>
+<body class="panel">
+<a class="skip-link" href="#main">Skip to content</a>
+<a class="skip-link" href="#pause-maya">Skip to Pause Maya</a>
+<div class="preview-banner" id="preview" hidden></div>
+<header class="panel-header">
+  <span class="brand"><img src="img/logo-horizontal.svg" alt="Mayassist" width="149" height="24"></span>
+  <div class="states" id="states" aria-live="polite" aria-label="Maya's state"></div>
+  <div class="pause-area" id="pause-area"></div>
+  <div class="account" id="account"></div>
+</header>
+<div class="header-note" id="header-note" aria-live="polite" hidden></div>
+<div class="panel-body">
+  <nav class="panel-nav" id="nav" aria-label="Panel"></nav>
+  <main class="panel-main" id="main" tabindex="-1">
+    <noscript><p>The owner panel needs JavaScript.</p></noscript>
+  </main>
+</div>
+<script src="js/core/i18n.js"></script>
+<script src="js/core/strings.js"></script>
+<script src="js/core/dom.js"></script>
+<script src="js/core/format.js"></script>
+<script src="js/api/contract.js"></script>
+<script src="js/api/mock-data.js"></script>
+<script src="js/api/mock.js"></script>
+<script src="js/api/http.js"></script>
+<script src="js/api/index.js"></script>
+<script src="js/views/common.js"></script>
+<script src="js/views/auth.js"></script>
+<script src="js/views/home.js"></script>
+<script src="js/views/activity.js"></script>
+<script src="js/views/people.js"></script>
+<script src="js/views/profile.js"></script>
+<script src="js/views/setup.js"></script>
+<script src="js/views/changes.js"></script>
+<script src="js/views/connections.js"></script>
+<script src="js/views/skills.js"></script>
+<script src="js/views/reports.js"></script>
+<script src="js/views/account.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

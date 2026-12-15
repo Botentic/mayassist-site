@@ -1,0 +1,13 @@
+{
+  "name": "mayassist-site",
+  "private": true,
+  "description": "mayassist.ai public pages (static, no build step) and the owner panel front end (app/).",
+  "scripts": {
+    "test": "node --test --test-timeout=30000 \"tests/*.test.js\"",
+    "check": "node tools/check.mjs",
+    "serve": "node tools/serve.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}
