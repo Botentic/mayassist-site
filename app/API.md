@@ -11,18 +11,19 @@ Source of the needs: `_design/SITE_DESIGN.md` §2, §5 and §9.
 
 - **One origin.** The control plane serves the panel's files and the API from the same host
   (proposed: `app.mayassist.ai`), never a tenant pod. The panel calls `/api/v1/...` with the session cookie
-  (built as `maya_session`, `HttpOnly; Secure; SameSite=Strict; Path=/`). No token is kept in JavaScript.
+  (built as `__Host-maya_session` on https, `HttpOnly; Secure; SameSite=Strict; Path=/`). No token is kept in JavaScript.
   Strict works: the page Google sends the owner back to is static and loads without the cookie, and every
   API call after it is a same-site fetch that carries it. (An earlier draft of this file asked for Lax; Strict
   is the safer choice and is what the server built.) A `__Host-` name prefix would also pin the cookie to this
-  host, a small extra worth adding.
+  host; the server now uses it.
 - **Not built yet.** An endpoint the server doesn't have yet answers `501 { "error": { "code": "not_built" } }`;
-  the panel says that part isn't ready. As of mayassist-server f4d858d, built: session, status, connections,
-  reports, support access. Not built: pause and resume, needs-you, activity, people, profile, proposals, data
-  export and delete, and the setup, skills and updates endpoints below.
+  the panel says that part isn't ready. As of mayassist-server 0437e18, built: session, sign-in, status, connections,
+  reports, support access, skills and updates. Not built: pause and resume, needs-you, activity, people, profile,
+  proposals, data export and delete, and setup (it waits on the writing-panel decision and on how WhatsApp is
+  linked).
 - **Same origin.** Writes need the `X-Mayassist-CSRF: 1` header and a same-origin `Origin`.
 - **Signed out.** Any call without a valid session answers `401 { "error": { "code": "signed_out" } }`.
-  The panel then shows its sign-in screen with "You were signed out". A bare 401 is read the same way.
+  The panel then shows its sign-in screen with "You were signed out". A bare 401, or `http_401`, is read the same way.
 - **CSRF.** Every non-GET request carries `X-Mayassist-CSRF: 1`; the server refuses writes without it
   (a cross-site form can't set a custom header).
 - **Step-up.** Approve, delete, support grants and API tokens need a fresh sign-in. The server answers
@@ -78,12 +79,14 @@ out). Sign-in is the OAuth 2.0 authorization code flow with PKCE, run entirely b
    to Google with scopes **`openid email profile` only**. Calendar access is never asked for here.
 3. Google returns to `GET /api/v1/auth/google/callback`. The server checks `state`, swaps the code (with the
    verifier), validates the ID token (issuer, audience, expiry, `nonce`, `email_verified`), then finds the owner
-   by Google's stable `sub` (not by e-mail, which can change). No match: no account is created; the browser
+   by Google's stable `sub`. Owners are registered by e-mail; the first Google account that signs in with
+   that verified address is bound by its sub, and from then on the account signs in, not the address (a reused
+   address gets `not_invited`). No match: no account is created; the browser
    lands on the sign-in screen with `error=not_invited` while the pilot is invitation-only.
-4. The server sets the session cookie and sends the browser to `/?signin=<outcome>`: `ok`, `cancelled`,
+4. The server sets the session cookie and sends the browser to `<returnTo>?signin=<outcome>`: `ok`, `cancelled`,
    `sign_in_failed`, `email_not_verified`, `not_invited` or `step_up_required`. The panel reads it once, takes it off
-   the address and shows a line for anything but `ok`. Google's tokens are not kept for sign-in. (The server built
-   so far lands on `/`; honouring `returnTo` is still proposed.)
+   the address and shows a line for anything but `ok`. Google's tokens are not kept for sign-in. Because
+   `returnTo` is a hash route (`/#/support`), the outcome usually arrives inside the hash; the panel reads both.
 5. Step-up: `/auth/google/start?stepUp=1` forces a fresh Google sign-in. Support access needs one under 10 minutes old.
 
 | Method | Path | Body | Answer |
