@@ -4,9 +4,10 @@
 (function (root) {
   "use strict";
   var MA = root.MA = root.MA || {};
-  // PLACEHOLDER: the support address isn't confirmed to exist or be read. The panel marks it as unconfirmed
-  // wherever it shows it, because an owner may use it to stop Maya. Set confirmed to true only once Ori says so.
-  MA.support = { email: "team@mayassist.ai", confirmed: false };
+  // The support address, also where an owner writes to stop Maya while Pause isn't built. Confirmed by Ori on
+  // 2026-12-15 as Mayassist's business mailbox. If it ever changes, set confirmed to false until the new one is
+  // confirmed: the panel then marks it as unconfirmed wherever it shows it.
+  MA.support = { email: "team@mayassist.ai", confirmed: true };
   MA.strings = {
     "app.title": "Mayassist owner panel",
     "loading": "Loading\u2026",

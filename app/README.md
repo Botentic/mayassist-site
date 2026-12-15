@@ -64,7 +64,8 @@ MA.addPage({
 mayassist-server's control plane as built today: session, status, connections, reports and support access work,
 and everything else answers "not built yet", which the panel shows calmly instead of as an error. If Pause isn't
 built yet, the panel says so and gives the support address to contact instead. That address
-(`MA.support` in `js/core/strings.js`) is a placeholder, shown as unconfirmed, until Ori confirms it is read.
+(`MA.support` in `js/core/strings.js`) is team@mayassist.ai, confirmed by Ori; set `confirmed: false` if it
+changes, and the panel marks the new one as unconfirmed.
 
 ## Checks
 

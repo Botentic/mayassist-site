@@ -94,7 +94,8 @@ test("Pause on the built server says how else to stop Maya", async () => {
   await sleep(50);
   const note = p.doc.getElementById("header-note") || p.doc.body;
   assert.match(note.textContent, /this button can't stop Maya/);
-  assert.match(note.textContent, /placeholder address, not confirmed yet/);
+  assert.match(note.textContent, /team@mayassist\.ai/);
+  assert.doesNotMatch(note.textContent, /placeholder/);
 });
 
 test("held and never heard from: words from the server's codes", async () => {
