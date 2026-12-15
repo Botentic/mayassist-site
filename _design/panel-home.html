@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Owner panel, Home (design mock-up)</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="draft.css">
+</head>
+<body class="panel">
+<div class="mock-banner">Design mock-up with made-up people. Not connected to anything.</div>
+
+<header class="panel-header" aria-label="Maya's state">
+  <span class="brand">Mayassist</span>
+  <span class="pill running" id="maya-state"><span>Maya: Running since 09:02</span></span>
+  <span class="pill running"><span>WhatsApp: Linked</span></span>
+  <button class="button pause" type="button" aria-pressed="false" id="pause">Pause Maya</button>
+</header>
+
+<main class="panel-main">
+  <h1>Good afternoon, <bdi class="user-value">Ori</bdi></h1>
+
+  <section aria-labelledby="needs-you">
+    <h2 id="needs-you">Needs you (2)</h2>
+    <ul class="list">
+      <li><span>Confirm Thursday 10:00 with <bdi class="user-value">דנה כהן</bdi></span><a class="act chevron" href="#">Open</a></li>
+      <li><span>A change waits for your approval: Maya's working hours, proposed by Support</span><a class="act chevron" href="#">Review</a></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="today">
+    <h2 id="today">Today</h2>
+    <ul class="list">
+      <li><span class="time ltr">09:14</span><span>Booked "Coffee" with <bdi class="user-value">Sam Ortiz</bdi> for Thursday 10:00</span></li>
+      <li><span class="time ltr">11:40</span><span>Reminded <bdi class="user-value">سارة</bdi> about Friday's dinner</span></li>
+      <li><span class="time ltr">12:01</span><span>Asked you about a new time from <bdi class="user-value">נועה לוי</bdi> <span class="ltr">(+999 555 0101)</span></span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="applying-example">
+    <h2 id="applying-example">How the other states read</h2>
+    <p class="note"><span class="pill applying"><span>Applying</span></span>
+      Maya restarts to apply your new working hours. She finishes what she's doing first, so it can take up to 10 minutes.</p>
+    <p class="note"><span class="pill held"><span>Held</span></span>
+      WhatsApp ended Maya's connection and said this account can't be used. Mayassist has been told and will contact you. There is nothing to press here.</p>
+    <p class="note"><span class="pill unreachable"><span>Can't reach Maya</span></span>
+      Last heard from at 12:03. What you see below is from then.</p>
+  </section>
+
+  <p class="expect">Times are in your time zone (<span class="ltr">Asia/Jerusalem</span>).</p>
+</main>
+<script src="panel-home.js"></script>
+</body>
+</html>

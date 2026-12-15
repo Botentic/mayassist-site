@@ -1,0 +1,144 @@
+/* Mayassist design tokens (draft, _design/SITE_DESIGN.md §6-§7).
+ * Today's palette from index.html, privacy.html and terms.html, plus state colours for the panel.
+ * Logical properties only, so a right-to-left locale later needs no new rules.
+ * No web font and no external request: the system font stack, as the live pages use. */
+
+:root {
+  /* Surfaces and text (today's values) */
+  --bg: #fbfaf7;
+  --fg: #1d1d1f;
+  --muted: #5f5f66;
+  --line: #e6e3dc;
+  --surface: #ffffff;
+
+  /* Accent (today's blue). Alternative under review: teal #0f8b8d / dark #5cc8c9 */
+  --accent: #3a5bd9;
+  --accent-fg: #ffffff;
+
+  /* States (panel). Never used without a word beside them. */
+  --ok: #2f855a;        /* Running */
+  --needs-you: #b7791f; /* Paused, things waiting for the owner */
+  --info: #3a5bd9;      /* Applying */
+  --danger: #c2410c;    /* Held, Urgent, Pause pressed */
+  --off: #8a8a92;       /* Can't reach */
+
+  /* Type */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --size-site: 17px;
+  --size-panel: 16px;
+  --leading: 1.6;
+
+  /* Space and shape */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius: 10px;
+  --column-site: 680px;
+  --column-panel: 720px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416;
+    --fg: #ececef;
+    --muted: #a2a2ab;
+    --line: #2a2a2f;
+    --surface: #1c1c20;
+    --accent: #8ea4ff;
+    --accent-fg: #141416;
+    --ok: #68d391;
+    --needs-you: #f6c56b;
+    --info: #8ea4ff;
+    --danger: #fb8a5c;
+    --off: #8a8a92;
+  }
+}
+
+/* ---- Base ---- */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: var(--size-site)/var(--leading) var(--font);
+}
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+p, li, td, th { text-align: start; }
+
+/* ---- Text direction (SITE_DESIGN.md §6) ---- */
+
+/* A block of user-entered text: the browser picks its direction from its first strong character. */
+.user-text { unicode-bidi: plaintext; text-align: start; }
+
+/* An inline user-entered value: wrap it in <bdi>; this keeps the rule even if a <span> is used. */
+.user-value { unicode-bidi: isolate; }
+
+/* Always left-to-right: phone numbers, e-mail addresses, codes, versions, pairing codes. */
+.ltr { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+.code { font-family: var(--font-mono); }
+
+/* Arrows and chevrons point the reading way. */
+.chevron::after { content: "→"; margin-inline-start: var(--space-1); }
+.chevron:dir(rtl)::after { content: "←"; }
+
+/* ---- State pills (panel header) ---- */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: 2px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+.pill::before {
+  content: "";
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pill.running { color: var(--ok); }
+.pill.paused { color: var(--needs-you); }
+.pill.applying { color: var(--info); }
+.pill.held { color: var(--danger); }
+.pill.unreachable { color: var(--off); }
+.pill > span { color: var(--fg); } /* the word stays ink; the dot carries the colour */
+
+/* ---- Buttons ---- */
+.button {
+  display: inline-block;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.button.pause { border-color: var(--danger); color: var(--danger); font-weight: 600; }
+.button.pause[aria-pressed="true"] { background: var(--danger); color: var(--accent-fg); }
+
+/* ---- Notes and cards ---- */
+.note {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4);
+  color: var(--muted);
+}
+.card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: var(--space-4);
+}
