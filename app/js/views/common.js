@@ -52,6 +52,13 @@
     } } }, MA.t("stepUp.button"));
   };
 
+  /** The support address as a mail link, marked while it is a placeholder. */
+  ui.supportEmail = function () {
+    var e = MA.support.email;
+    return [h("a", { href: "mailto:" + e }, d.ltr(e)),
+      MA.support.confirmed ? null : [" ", h("span", { class: "muted small placeholder" }, MA.t("support.placeholder"))]];
+  };
+
   ui.section = function (title, children, opts) {
     opts = opts || {};
     var id = "s-" + Math.random().toString(36).slice(2, 8);

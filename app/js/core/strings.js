@@ -4,6 +4,9 @@
 (function (root) {
   "use strict";
   var MA = root.MA = root.MA || {};
+  // PLACEHOLDER: the support address isn't confirmed to exist or be read. The panel marks it as unconfirmed
+  // wherever it shows it, because an owner may use it to stop Maya. Set confirmed to true only once Ori says so.
+  MA.support = { email: "team@mayassist.ai", confirmed: false };
   MA.strings = {
     "app.title": "Mayassist owner panel",
     "loading": "Loading\u2026",
@@ -172,7 +175,8 @@
     "pause.resumeAsk": "Resume Maya? She'll start answering people again.",
     "pause.resumeYes": "Resume",
     "pause.shortcut": "Shortcut: Alt+Shift+P",
-    "pause.notBuilt": "Pausing from the panel isn't ready yet. To stop Maya now, write to team@mayassist.ai.",
+    "pause.notBuilt": "Pausing from the panel isn't ready yet, so this button can't stop Maya. Contact Mayassist to stop her: {email}",
+    "support.placeholder": "(placeholder address, not confirmed yet)",
     "pause.cantNow": "Pause isn't available while Maya is held or can't be reached.",
 
     // Home

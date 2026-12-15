@@ -64,7 +64,7 @@
         h("p", { class: "muted small" }, MA.t("signin.what")),
         who,
         h("p", { class: "small" }, MA.tp("signin.noAccount", {
-          email: h("a", { href: "mailto:team@mayassist.ai" }, d.ltr("team@mayassist.ai"))
+          email: ui.supportEmail()
         }))));
   };
 

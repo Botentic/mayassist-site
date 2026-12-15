@@ -63,7 +63,8 @@ MA.addPage({
 `tests/server-shape.test.js` runs the panel with its real client against a fake server that answers like
 mayassist-server's control plane as built today: session, status, connections, reports and support access work,
 and everything else answers "not built yet", which the panel shows calmly instead of as an error. If Pause isn't
-built yet, the panel says to write to team@mayassist.ai to stop Maya.
+built yet, the panel says so and gives the support address to contact instead. That address
+(`MA.support` in `js/core/strings.js`) is a placeholder, shown as unconfirmed, until Ori confirms it is read.
 
 ## Checks
 

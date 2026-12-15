@@ -75,7 +75,7 @@
         h("h1", null, MA.t("nav.support")),
         ui.section(MA.t("support.help"), [
           h("p", null, MA.t("support.helpText")),
-          h("p", null, MA.tp("support.contact", { email: h("a", { href: "mailto:team@mayassist.ai" }, d.ltr("team@mayassist.ai")) }))
+          h("p", null, MA.tp("support.contact", { email: ui.supportEmail() }))
         ]),
         holder
       ];

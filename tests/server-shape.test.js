@@ -90,7 +90,9 @@ test("Pause on the built server says how else to stop Maya", async () => {
   const p = await openReal("#/home", { signedIn: true, status: running("2026-12-15T21:00:00Z") });
   p.doc.getElementById("pause-maya").click();
   await sleep(50);
-  assert.match(p.doc.body.textContent, /To stop Maya now, write to team@mayassist.ai/);
+  const note = p.doc.getElementById("header-note") || p.doc.body;
+  assert.match(note.textContent, /this button can't stop Maya/);
+  assert.match(note.textContent, /placeholder address, not confirmed yet/);
 });
 
 test("held and never heard from: words from the server's codes", async () => {

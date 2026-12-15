@@ -191,7 +191,8 @@
       d.clear(els.headerNote);
       // Pause is the owner's brake: if the server can't do it yet, say how else to stop Maya.
       var key = err.code === "not_built" ? "pause.notBuilt" : MA.strings["error." + err.code] ? "error." + err.code : "error.generic";
-      els.headerNote.appendChild(h("span", { role: "alert" }, MA.t(key)));
+      els.headerNote.appendChild(h("span", { role: "alert" },
+        key === "pause.notBuilt" ? MA.tp(key, { email: ui.supportEmail() }) : MA.t(key)));
       lastHeaderKey = "";
     }
 
