@@ -24,7 +24,14 @@ function fakeServer(state) {
     if (method !== "GET" && init.headers["X-Mayassist-CSRF"] !== "1") return err(403, "http_403");
     if (p === "/auth/logout") { state.signedIn = false; return Promise.resolve({ ok: true, status: 204, json: () => Promise.resolve(null) }); }
     if (!state.signedIn) return err(401, "signed_out", "not signed in");
-    if (method === "GET" && p === "/session") return json(200, { owner: { displayName: "Test Owner", email: "owner@example.com" }, timeZone: "Asia/Jerusalem" });
+    if (method === "GET" && p === "/session") return json(200, Object.assign({ owner: { displayName: "Test Owner", email: "owner@example.com" }, timeZone: "Asia/Jerusalem" },
+      state.setup ? { account: { state: "setup" } } : {}));
+    if (state.setup && method === "GET" && p === "/setup") return json(200, state.setup);
+    if (state.setup && method === "GET" && p === "/setup/whatsapp/pairing") return json(200, { state: state.setup.whatsapp.state, acknowledgedAt: null, pairing: null });
+    if (state.setup && method === "PUT" && p === "/setup/steps/whatsapp") {
+      state.sent = JSON.parse(init.body);
+      return state.sent.noticeVersion === "early-1" ? json(200, state.setup) : err(409, "notice_changed");
+    }
     if (method === "GET" && p === "/status") return json(200, state.status);
     if (method === "GET" && p === "/connections") return json(200, {
       whatsapp: { state: state.status.whatsapp.state, number: null, since: state.status.whatsapp.since },
@@ -140,5 +147,56 @@ test("Skills and updates on the built server, before Maya reports a version", as
   const main = p.doc.getElementById("main").textContent;
   assert.match(main, /Booking meetings/);
   assert.match(main, /hasn't heard which version/);
+  assert.deepEqual(p.errors, []);
+});
+
+// GET /setup as mayassist-server builds it (src/maya_control/setup.py setup_out, 365e3fd): only the phone and
+// WhatsApp steps are built. /session has no account.state yet; the test adds it (asked of the server).
+const SERVER_NOTICE = require("../app/js/api/mock-data.js").WA_NOTICE;
+function serverSetup(waState) {
+  const ids = [["about", false], ["maya", false], ["phone", false], ["whatsapp", false], ["google", true], ["people", true], ["test", false]];
+  return {
+    steps: ids.map(([id, optional]) => ({ id, state: id === "phone" ? "done" : "todo", optional })),
+    notBuilt: ["about", "maya", "google", "people", "test", "start"],
+    about: null, maya: null,
+    phone: { mayaNumber: "+15555550100", ownerNumber: "+15555550199", kind: "spare_phone" },
+    whatsapp: { state: waState, acknowledgedAt: null, pairing: null, available: waState !== "not_available",
+      linkKind: "whatsapp_unofficial", notice: { version: "early-1", text: SERVER_NOTICE.text } },
+    google: { state: "not_connected", account: null, scopes: [] },
+    people: [], tiers: [], test: null, canStart: false, started: false
+  };
+}
+
+test("setup on the built server: the WhatsApp step shows the server's notice and sends its version", async () => {
+  const state = { signedIn: true, status: running(null), setup: serverSetup("needs_acknowledgement") };
+  const p = await openReal("#/home", state);
+  assert.equal(p.doc.body.getAttribute("data-mode"), "setup");
+  assert.match(p.doc.getElementById("setup-step-title").textContent, /WhatsApp/, "the not-built steps are passed by");
+  const notice = p.doc.querySelector(".notice");
+  assert.ok(notice.textContent.includes(SERVER_NOTICE.text), "the notice is the server's text as it is");
+  assert.match(notice.textContent, /early-1/);
+  const getCode = [...p.doc.querySelectorAll("button")].find((b) => /linking code/.test(b.textContent));
+  getCode.click();
+  assert.equal(state.sent, undefined, "nothing is sent before the box is ticked");
+  p.doc.getElementById("wa-ack").click();
+  getCode.click();
+  await sleep(50);
+  assert.deepEqual(state.sent, { acknowledge: true, noticeVersion: "early-1" });
+  assert.deepEqual(p.errors, []);
+});
+
+test("setup on the built server: an owner not on the early-access list is told so", async () => {
+  const p = await openReal("#/home", { signedIn: true, status: running(null), setup: serverSetup("not_available") });
+  const main = p.doc.getElementById("main").textContent;
+  assert.match(main, /early access/);
+  assert.equal(p.doc.getElementById("wa-ack"), null);
+  assert.deepEqual(p.errors, []);
+});
+
+test("setup on the built server: a step the server hasn't built says so", async () => {
+  const p = await openReal("#/home", { signedIn: true, status: running(null), setup: serverSetup("needs_acknowledgement") });
+  const about = [...p.doc.querySelectorAll(".step-link")].find((b) => /About you/.test(b.textContent));
+  about.click();
+  assert.match(p.doc.getElementById("main").textContent, /isn't ready on the server yet/);
   assert.deepEqual(p.errors, []);
 });

@@ -159,7 +159,6 @@ body[data-mode="signin"], body[data-mode="setup"] { padding-block-end: 0; }
 .need-list li { margin-block: var(--space-1); }
 .notice h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: 1rem; margin: 0 0 var(--space-2); }
 .notice p { margin-block: var(--space-2); }
-.draft-tag { font-size: 0.75rem; font-weight: 600; padding-inline: var(--space-2); border: 1px dashed var(--needs-you); border-radius: 999px; color: var(--fg); }
 .pair-code { font-size: 2rem; font-weight: 700; letter-spacing: 0.12em; margin-block: var(--space-3); }
 .bubble { max-inline-size: 30em; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: 16px; border-end-start-radius: 4px; background: var(--bg); }
 .bubble .who { display: block; font-size: 0.8rem; color: var(--muted); }

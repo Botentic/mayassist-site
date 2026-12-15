@@ -188,7 +188,10 @@ test("a new owner's setup checks each step and keeps Maya paused until Start", a
   await api.saveSetupStep("about", { name: "Robin Example", calledAs: "Robin", language: "en", timeZone: "Europe/London", workingHours: { start: "08:00", end: "16:00" } });
   await api.saveSetupStep("maya", { nameWithOthers: "Maya", tone: "brief" });
   await api.saveSetupStep("phone", { mayaNumber: "+999 555 0100", ownerNumber: "+999 555 0199", kind: "spare_phone" });
-  let s = await api.saveSetupStep("whatsapp", { acknowledge: true, noticeVersion: "draft-1" });
+  const notice = (await api.getSetup()).whatsapp.notice;
+  assert.equal(notice.version, "early-1");
+  await assert.rejects(api.saveSetupStep("whatsapp", { acknowledge: true, noticeVersion: "draft-1" }), (e) => e.code === "notice_changed");
+  let s = await api.saveSetupStep("whatsapp", { acknowledge: true, noticeVersion: notice.version });
   assert.equal(s.whatsapp.pairing.code, "FAKE-1234");
   assert.equal((await api.getPairing()).state, "linked");
   await assert.rejects(api.saveSetupStep("people", { people: [{ name: "Sam", phone: "12", tier: 3 }] }), (e) => e.code === "phone_invalid");
@@ -219,4 +222,13 @@ test("the real client starts sign-in as a full-page trip and treats the server's
   assert.deepEqual(await http.getAuth(), { signedIn: false, providers: ["google"] });
   await assert.rejects(http.getSession(), (e) => e.code === "signed_out" && e.status === 401);
   await assert.rejects(http.signIn("myspace"), (e) => e.code === "provider_unknown");
+});
+
+test("the preview's WhatsApp notice is the server's text, word for word", () => {
+  // SHA-256 of NOTICE_TEXT in mayassist-server src/maya_control/setup.py (version early-1, commit 365e3fd).
+  const { createHash } = require("node:crypto");
+  const n = MA.mockData.WA_NOTICE;
+  assert.equal(n.version, "early-1");
+  assert.equal(createHash("sha256").update(n.text, "utf8").digest("hex"),
+    "edc2603874f8ac75d118b3b0b557cbfd9b58d647a76f699e526a189cc1ca6662");
 });

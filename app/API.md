@@ -116,20 +116,33 @@ The order is `about`, `maya`, `phone`, `whatsapp`, `google`, `people`, `test` (`
 | PUT | `/setup/steps/about` | `{ name, calledAs, language, timeZone, workingHours: { start, end } }` | Setup. Same checks as a proposal |
 | PUT | `/setup/steps/maya` | `{ nameWithOthers, tone }` | Setup. The disclosure line is built by the server and locked |
 | PUT | `/setup/steps/phone` | `{ mayaNumber, ownerNumber, kind: "spare_phone"\|"esim" }` | Setup. `phone_invalid`, `numbers_same` |
-| PUT | `/setup/steps/whatsapp` | `{ acknowledge: true, noticeVersion }` | Setup with a pairing code. Records the notice version and time. `step_order` before `phone` |
-| GET | `/setup/whatsapp/pairing` | | `{ state, acknowledgedAt, pairing: { state: "code"\|"linked", code, issuedAt, expiresAt } }`. The panel polls it every 3 s |
+| PUT | `/setup/steps/whatsapp` | `{ acknowledge: true, noticeVersion }` | Setup, with the pairing asked for. Records the acceptance of that notice version for Maya's number. Errors: `not_available`, `step_order`, `acknowledge_needed`, `notice_changed`, `already_linked`, `busy` (one code a minute, five a day), `whatsapp_banned` |
+| GET | `/setup/whatsapp/pairing` | | `{ state, acknowledgedAt, pairing: { state, code, issuedAt, expiresAt, reason } \| null }`. The panel polls it every 3 s while a code is on its way or shown |
 | GET | `/connections/google/start?returnTo=` | | Full-page trip to Google for `calendar.events`; back to `returnTo`. Same `returnTo` rule as sign-in |
 | PUT | `/setup/steps/google` | `{ skip: true }` | Setup. Connecting is the trip above, never this call |
 | PUT | `/setup/steps/people` | `{ people: [{ name, phone, tier }] }` | Setup. An empty list marks the step skipped. Nothing is sent to anyone |
 | PUT | `/setup/steps/test` | `{}` | Setup. Maya sends her opening line to `ownerNumber` only. `whatsapp_not_linked` |
 | POST | `/setup/start` | `{}` | The `/session` answer with `account.state: "ready"`. Maya goes from paused to running. `setup_incomplete` |
 
-**Setup**: `{ steps: [{ id, state: "todo"|"done"|"skipped", optional }], about, maya, phone, whatsapp: { state,
-acknowledgedAt, pairing }, google: { state, account, scopes }, people: [{ id, name, phone, tier }], tiers,
-test: { sentAt, line }, canStart, started }`.
+**Setup**: `{ steps: [{ id, state: "todo"|"done"|"skipped", optional }], notBuilt: [id], about, maya, phone,
+whatsapp: { state, acknowledgedAt, pairing, available, linkKind, notice: { version, text } }, google: { state,
+account, scopes }, people: [{ id, name, phone, tier }], tiers, test: { sentAt, line }, canStart, started }`.
+`about`, `maya`, `phone` and `test` may be `null` before they are saved. A step in `notBuilt` is shown as not
+ready yet and passed by; its PUT answers `501 not_built`.
+
+`whatsapp.state` is `not_available` (the owner isn't on the early-access list), `needs_phone`,
+`needs_acknowledgement`, `ready_to_pair`, `waiting`, `code`, `linked` or `failed`; `pairing.state` is `waiting`,
+`code`, `linked` or `failed`, and a failed pairing's `reason` can be `whatsapp_banned`, `wrong_number` or
+`number_changed` (the panel has words for these, and a general line for the rest).
+
+**The WhatsApp notice comes from the server.** The panel shows `whatsapp.notice.text` exactly as it is, with its
+version, and sends that `version` back as `noticeVersion`; it keeps no copy of its own. The server records the
+acceptance (version, SHA-256, owner, Google account, number, time) and refuses an old version with
+`notice_changed`, which the panel answers by loading the new notice. The current notice is `early-1`
+(mayassist-server `src/maya_control/setup.py`); the mock panel carries the same text, and a test pins its hash.
 
 The pairing code comes from Maya's pod through the in-pod agent's outbound connection (the pod takes no inbound
-connections). The WhatsApp notice's wording is a draft (`noticeVersion: "draft-1"`) until Ori decides it.
+connections).
 
 ## Skills and updates
 

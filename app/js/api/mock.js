@@ -150,7 +150,9 @@
         about: db.profile.about,
         maya: db.profile.maya,
         phone: st.phone,
-        whatsapp: { state: db.status.whatsapp.state, acknowledgedAt: st.whatsapp.acknowledgedAt, pairing: st.whatsapp.pairing },
+        notBuilt: [],
+        whatsapp: { state: db.status.whatsapp.state, acknowledgedAt: st.whatsapp.acknowledgedAt, pairing: st.whatsapp.pairing,
+          available: true, linkKind: "whatsapp_unofficial", notice: MA.mockData.WA_NOTICE },
         google: { state: db.connections.google.state, account: db.connections.google.account, scopes: db.connections.google.scopes },
         people: db.people.map(function (p) { return { id: p.id, name: p.name, phone: p.phone, tier: p.tier }; }),
         tiers: db.tiers,
@@ -226,6 +228,7 @@
         } else if (id === "whatsapp") {
           if (st.steps.phone !== "done") return fail("step_order");
           if (data.acknowledge !== true) return fail("acknowledge_needed");
+          if (data.noticeVersion !== MA.mockData.WA_NOTICE.version) return fail("notice_changed");
           st.whatsapp.acknowledgedAt = nowIso();
           st.whatsapp.noticeVersion = String(data.noticeVersion || "");
           st.whatsapp.pairing = { state: "code", code: "FAKE-1234", issuedAt: nowIso(), expiresAt: new Date(Date.now() + 180000).toISOString() };
@@ -257,7 +260,7 @@
         return respond(setupView());
       },
 
-      getPairing: function () { return respond(setupView().whatsapp); },
+      getPairing: function () { var w = setupView().whatsapp; return respond({ state: w.state, acknowledgedAt: w.acknowledgedAt, pairing: w.pairing }); },
 
       connectGoogle: function () {
         db.connections.google = Object.assign({}, db.connections.google, { state: "connected", account: db.owner.email, checkedAt: nowIso() });
