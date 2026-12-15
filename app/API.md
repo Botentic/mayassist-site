@@ -82,7 +82,7 @@ out). Sign-in is the OAuth 2.0 authorization code flow with PKCE, run entirely b
    by Google's stable `sub`. Owners are registered by e-mail; the first Google account that signs in with
    that verified address is bound by its sub, and from then on the account signs in, not the address (a reused
    address gets `not_invited`). No match: no account is created; the browser
-   lands on the sign-in screen with `error=not_invited` while the pilot is invitation-only.
+   lands on the sign-in screen with `signin=not_invited` while the pilot is invitation-only.
 4. The server sets the session cookie and sends the browser to `<returnTo>?signin=<outcome>`: `ok`, `cancelled`,
    `sign_in_failed`, `email_not_verified`, `not_invited` or `step_up_required`. The panel reads it once, takes it off
    the address and shows a line for anything but `ok`. Google's tokens are not kept for sign-in. Because
