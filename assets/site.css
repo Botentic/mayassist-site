@@ -1,0 +1,34 @@
+/* Public site layout (mayassist.ai). Loads after tokens.css. Same look as the original inline styles. */
+
+.site-header, .site-footer, .site-main { max-inline-size: var(--column-site); margin-inline: auto; padding-inline: 20px; }
+.site-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4); padding-block: var(--space-5) 0; }
+.wordmark { font-weight: 700; font-size: 1.1rem; color: var(--fg); text-decoration: none; margin-inline-end: auto; letter-spacing: -0.01em; }
+.site-nav a { margin-inline-start: var(--space-4); }
+.site-nav a[aria-current="page"] { color: var(--fg); text-decoration: none; font-weight: 600; }
+
+.site-main { padding-block: var(--space-7); }
+.site-main h1 { font-size: 2.2rem; line-height: 1.25; margin-block: 0 var(--space-3); letter-spacing: -0.02em; }
+.site-main h2 { font-size: 1.1rem; margin-block: var(--space-6) var(--space-2); }
+.lead { font-size: 1.2rem; color: var(--muted); margin-block: 0 var(--space-6); }
+.site-main ul { padding-inline-start: 20px; }
+
+.points { list-style: none; padding: 0 !important; margin-block: var(--space-5); }
+.points li { position: relative; padding-inline-start: 1.4em; margin-block: var(--space-2); }
+.points li::before { content: ""; position: absolute; inset-inline-start: 0.2em; inset-block-start: 0.62em; inline-size: 0.5em; block-size: 0.5em; border-radius: 50%; background: var(--accent); }
+
+.next-links { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-block-start: var(--space-6); }
+
+.site-footer { padding-block: var(--space-5) var(--space-7); border-block-start: 1px solid var(--line); color: var(--muted); font-size: 0.95rem; }
+.site-footer a { margin-inline-end: var(--space-4); }
+
+/* how-it-works: an example in three separate chats */
+.chats { display: grid; gap: var(--space-4); margin-block: var(--space-5); }
+.chat { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: var(--space-3) var(--space-4); }
+.chat h3 { font-size: 0.95rem; margin-block: 0 var(--space-2); color: var(--muted); font-weight: 600; }
+.msg { margin-block: var(--space-2); max-inline-size: 85%; padding: var(--space-2) var(--space-3); border-radius: var(--radius); border: 1px solid var(--line); }
+.msg .who { display: block; font-size: 0.8rem; color: var(--muted); }
+.msg.maya { background: var(--bg); }
+.msg.them { margin-inline-start: auto; }
+.example-label { font-size: 0.9rem; color: var(--muted); }
+
+.never li { margin-block: var(--space-1); }

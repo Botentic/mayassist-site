@@ -1,0 +1,128 @@
+/* Mayassist panel: pieces shared by the screens. */
+(function (root) {
+  "use strict";
+  var MA = root.MA;
+  var d = MA.dom, h = d.h, f = MA.format;
+  var V = MA.views = MA.views || {};
+  var ui = V.ui = {};
+
+  ui.section = function (title, children, opts) {
+    opts = opts || {};
+    var id = "s-" + Math.random().toString(36).slice(2, 8);
+    return h("section", { class: "panel-section" + (opts.class ? " " + opts.class : ""), "aria-labelledby": id },
+      h("h2", { id: id }, title),
+      children);
+  };
+
+  ui.empty = function (text) { return h("p", { class: "empty" }, text); };
+
+  ui.errorCard = function (err, retry) {
+    var code = err && err.code;
+    var key = "error." + code;
+    var message = MA.strings[key] ? MA.t(key) : MA.t("error.generic");
+    return h("div", { class: "card error-card", role: "alert" },
+      h("p", null, message),
+      retry ? h("button", { class: "button", type: "button", on: { click: retry } }, MA.t("action.tryAgain")) : null);
+  };
+
+  /** The state pill: a coloured dot and always a word (SITE_DESIGN.md \u00A78). */
+  ui.pill = function (state, label) {
+    return h("span", { class: "pill " + state }, h("span", null, label));
+  };
+
+  ui.statusPhrase = function (code) {
+    var key = "report.status." + code;
+    return MA.strings[key] ? MA.t(key) : code;
+  };
+
+  /** A person's name as a link to their page. */
+  ui.personLink = function (person) {
+    if (!person || !person.id) return d.name("");
+    return h("a", { href: "#/people/" + encodeURIComponent(person.id) }, d.name(person.name));
+  };
+
+  /** One activity item as a sentence, with the person isolated. */
+  ui.activitySentence = function (a, tz) {
+    var person = ui.personLink(a.person);
+    var title = a.title ? d.value(a.title) : MA.t("activity.aMeeting");
+    var when = a.when ? f.dateTime(a.when, tz) : "";
+    switch (a.kind) {
+      case "booked": return MA.tp("activity.booked", { title: title, person: person, when: when });
+      case "reminded": return MA.tp("activity.reminded", { title: title, person: person });
+      case "asked_you": return MA.tp("activity.askedYou", { title: title, person: person });
+      case "replied": return MA.tp("activity.replied", { person: person });
+      default: return MA.tp("activity.other", { person: person });
+    }
+  };
+
+  ui.activityItem = function (a, tz, opts) {
+    opts = opts || {};
+    return h("li", null,
+      h("span", { class: "time" }, d.ltr(opts.withDay ? f.dateTime(a.at, tz) : f.time(a.at, tz))),
+      h("span", { class: "what" }, ui.activitySentence(a, tz)),
+      opts.report === false ? null : h("a", { class: "act small", href: "#/reports/new?activity=" + encodeURIComponent(a.id) }, MA.t("report.thisItem")));
+  };
+
+  /** A proposed value, shown the way its field reads. */
+  function shownValue(path, v) {
+    var rule = MA.api.EDITABLE[path] || {};
+    if (path === "about.language") return f.languageName(v);
+    if (path === "maya.tone") return MA.strings["tone." + v] ? MA.t("tone." + v) : d.value(v);
+    if (rule.kind === "zone" || rule.kind === "clock") return d.ltr(v);
+    return d.value(v);
+  }
+
+  /** "Maya will call you \u2018Alex\u2019 instead of \u2018Mr. Sample\u2019." One sentence per changed field. */
+  ui.changeSentence = function (c) {
+    var key = "change." + c.path;
+    if (!MA.strings[key]) key = "change.generic";
+    return MA.tp(key, { to: shownValue(c.path, c.to), from: shownValue(c.path, c.from), field: d.ltr(c.path, "code") });
+  };
+
+  ui.changeList = function (changes) {
+    return h("ul", { class: "change-list" }, changes.map(function (c) { return h("li", null, ui.changeSentence(c)); }));
+  };
+
+  ui.changeDetails = function (changes) {
+    return h("details", { class: "raw" },
+      h("summary", null, MA.t("change.showDetails")),
+      h("table", null,
+        h("thead", null, h("tr", null, h("th", null, MA.t("change.col.field")), h("th", null, MA.t("change.col.from")), h("th", null, MA.t("change.col.to")))),
+        h("tbody", null, changes.map(function (c) {
+          return h("tr", null,
+            h("td", null, d.ltr(c.path, "code")),
+            h("td", { dir: "auto" }, d.markControls(c.from)),
+            h("td", { dir: "auto" }, d.markControls(c.to)));
+        }))));
+  };
+
+  ui.authorLabel = function (author) {
+    if (!author) return "";
+    var key = "author." + author.kind;
+    return MA.strings[key] ? MA.t(key) : d.value(author.name);
+  };
+
+  ui.proposalNumber = function (p) { return p.id.replace(/^c/, ""); };
+
+  ui.proposalStatus = function (p) {
+    var map = { checking: "applying", check_failed: "held", waiting: "paused", applying: "applying", applied: "running", rolled_back: "held", declined: "unreachable" };
+    return ui.pill(map[p.status] || "unreachable", MA.t("proposal.status." + p.status));
+  };
+
+  ui.reasonText = function (code) {
+    var key = "refusal." + code;
+    return MA.strings[key] ? MA.t(key) : MA.t("refusal.unknown", { code: code });
+  };
+
+  /** Times are shown in the owner's zone; say so when this device is set to another one. */
+  ui.zoneNote = function (tz) {
+    var viewer = f.viewerZone();
+    if (!viewer || viewer === tz) return h("p", { class: "muted small" }, MA.tp("zone.same", { zone: d.ltr(tz) }));
+    return h("p", { class: "muted small" }, MA.tp("zone.differs", { zone: d.ltr(tz), device: d.ltr(viewer) }));
+  };
+
+  ui.greeting = function (tz) {
+    var hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+    return hour < 5 ? MA.t("home.evening") : hour < 12 ? MA.t("home.morning") : hour < 18 ? MA.t("home.afternoon") : MA.t("home.evening");
+  };
+})(typeof window !== "undefined" ? window : globalThis);

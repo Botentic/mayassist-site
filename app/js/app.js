@@ -1,0 +1,322 @@
+/* Mayassist owner panel: header, navigation, routes, Pause, and the preview controls. */
+(function (root) {
+  "use strict";
+  var MA = root.MA, d = MA.dom, h = d.h, f = MA.format, V = MA.views, ui = V.ui;
+  var doc = root.document;
+
+  MA.NAV = [
+    { key: "home", route: "home", phone: true },
+    { key: "activity", route: "activity", phone: true },
+    { key: "people", route: "people", phone: true },
+    { key: "about", route: "about" },
+    { key: "maya", route: "maya" },
+    { key: "changes", route: "changes", phone: true },
+    { key: "connections", route: "connections" },
+    { key: "reports", route: "reports" },
+    { key: "settings", route: "settings" },
+    { key: "support", route: "support" }
+  ];
+
+  var ROUTES = [
+    [/^home$/, "home", "home"],
+    [/^activity$/, "activity", "activity"],
+    [/^people$/, "people", "people"],
+    [/^people\/([^/]+)$/, "person", "people", ["id"]],
+    [/^about$/, "about", "about"],
+    [/^maya$/, "maya", "maya"],
+    [/^changes$/, "changes", "changes"],
+    [/^changes\/([^/]+)$/, "change", "changes", ["id"]],
+    [/^connections$/, "connections", "connections"],
+    [/^reports$/, "reports", "reports"],
+    [/^reports\/new$/, "reportNew", "reports"],
+    [/^settings$/, "settings", "settings"],
+    [/^support$/, "support", "support"],
+    [/^more$/, "more", "more"]
+  ];
+
+  function parseHash(hash) {
+    var raw = (hash || "").replace(/^#\/?/, "");
+    var qIndex = raw.indexOf("?");
+    var path = qIndex >= 0 ? raw.slice(0, qIndex) : raw;
+    var query = {};
+    if (qIndex >= 0) {
+      raw.slice(qIndex + 1).split("&").forEach(function (pair) {
+        if (!pair) return;
+        var kv = pair.split("=");
+        try { query[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || ""); } catch (e) { /* ignore a broken pair */ }
+      });
+    }
+    path = path || "home";
+    for (var i = 0; i < ROUTES.length; i++) {
+      var m = ROUTES[i][0].exec(path);
+      if (m) {
+        var params = {};
+        (ROUTES[i][3] || []).forEach(function (name, j) {
+          try { params[name] = decodeURIComponent(m[j + 1]); } catch (e) { params[name] = m[j + 1]; }
+        });
+        return { view: ROUTES[i][1], section: ROUTES[i][2], params: params, query: query };
+      }
+    }
+    return { view: null, section: null, params: {}, query: query };
+  }
+
+  function start() {
+    var api = MA.api.choose(doc);
+    var els = {
+      banner: doc.getElementById("preview"),
+      states: doc.getElementById("states"),
+      pauseArea: doc.getElementById("pause-area"),
+      headerNote: doc.getElementById("header-note"),
+      nav: doc.getElementById("nav"),
+      main: doc.getElementById("main")
+    };
+    var ctx = {
+      api: api, session: null, status: null, tz: "UTC",
+      navigate: function (hash) { if (root.location.hash === hash) render(true); else root.location.hash = hash; },
+      refreshStatus: refreshStatus,
+      pauseMaya: function () { doPause(); },
+      onLeave: function (fn) { leaveFns.push(fn); }
+    };
+    var leaveFns = [];
+    var renderToken = 0;
+    var confirmingResume = false;
+    var lastHeaderKey = "";
+
+    // ---- Header: Maya's state, WhatsApp's state, Pause ----
+
+    function mayaLabel(s) {
+      var m = s.maya;
+      if (m.state === "unreachable") return MA.t("state.unreachable");
+      var label = MA.t("state." + m.state);
+      return m.since ? MA.t("state.withSince", { state: label, time: f.time(m.since, ctx.tz) }) : label;
+    }
+
+    function headerNote(s) {
+      var m = s.maya;
+      if (m.state === "applying") {
+        return [h("span", null, MA.t("apply.headerNote")), " ",
+          m.applying ? h("a", { href: "#/changes/" + encodeURIComponent(m.applying.proposalId) }, MA.t("apply.whatChanges")) : null];
+      }
+      if (m.state === "held") {
+        var code = m.reason && m.reason.code;
+        var key = code && /^whatsapp_/.test(code) ? "held.whatsapp" : "held.setting";
+        return [h("span", null, MA.t(key)), code === "setting_refused" ? [" ", h("a", { href: "#/changes" }, MA.t("held.seeChanges"))] : null];
+      }
+      if (m.state === "unreachable") {
+        var lk = s.lastKnown;
+        return MA.tp("unreachable.note", {
+          time: d.ltr(f.time(s.lastHeardAt, ctx.tz)),
+          state: lk ? MA.t("state." + lk.state) : MA.t("state.unknown")
+        });
+      }
+      return null;
+    }
+
+    function renderHeader() {
+      var s = ctx.status;
+      if (!s) return;
+      if (s.maya.state !== "paused") confirmingResume = false;
+      var key = [s.maya.state, s.maya.since, s.whatsapp.state, s.lastHeardAt && s.maya.state === "unreachable" ? s.lastHeardAt : "", confirmingResume, s.maya.reason && s.maya.reason.code].join("|");
+      if (key === lastHeaderKey) return;
+      lastHeaderKey = key;
+
+      d.clear(els.states);
+      els.states.appendChild(ui.pill(s.maya.state, mayaLabel(s)));
+      els.states.appendChild(ui.pill(s.whatsapp.state === "linked" ? "running" : s.whatsapp.state === "down" ? "held" : "unreachable",
+        MA.t("wa.pill", { state: MA.t("wa." + s.whatsapp.state) })));
+
+      d.clear(els.pauseArea);
+      var m = s.maya.state;
+      if (confirmingResume && m === "paused") {
+        var yes = h("button", { class: "button primary", type: "button", on: { click: doResume } }, MA.t("pause.resumeYes"));
+        els.pauseArea.appendChild(h("span", { class: "confirm", role: "group", "aria-label": MA.t("pause.resumeAsk") },
+          h("span", null, MA.t("pause.resumeAsk")), " ", yes, " ",
+          h("button", { class: "button", type: "button", on: { click: function () { confirmingResume = false; renderHeader(); focusPause(); } } }, MA.t("action.cancel"))));
+        yes.focus();
+      } else {
+        var paused = m === "paused";
+        var canAct = m === "running" || m === "paused" || m === "applying";
+        els.pauseArea.appendChild(h("button", {
+          class: "button pause", type: "button", id: "pause-maya",
+          "aria-pressed": paused ? "true" : "false",
+          "aria-keyshortcuts": "Alt+Shift+P",
+          title: canAct ? MA.t("pause.shortcut") : MA.t("pause.cantNow"),
+          disabled: !canAct,
+          on: { click: function () { if (paused) askResume(); else doPause(); } }
+        }, paused ? MA.t("pause.resume") : MA.t("pause.pause")));
+      }
+
+      var note = headerNote(s);
+      d.clear(els.headerNote);
+      els.headerNote.hidden = !note;
+      if (note) d.append(els.headerNote, note);
+    }
+
+    function focusPause() {
+      var b = doc.getElementById("pause-maya");
+      if (b) b.focus();
+    }
+
+    function doPause() {
+      if (!ctx.status) return;
+      // Pause is instant and asks nothing (SITE_DESIGN.md \u00A75.2).
+      api.pause().then(function (s) { setStatus(s); focusPause(); }, showHeaderError);
+    }
+    function askResume() { confirmingResume = true; lastHeaderKey = ""; renderHeader(); }
+    function doResume() {
+      api.resume().then(function (s) { confirmingResume = false; setStatus(s); focusPause(); }, showHeaderError);
+    }
+    function showHeaderError(err) {
+      els.headerNote.hidden = false;
+      d.clear(els.headerNote);
+      els.headerNote.appendChild(h("span", { role: "alert" }, MA.strings["error." + err.code] ? MA.t("error." + err.code) : MA.t("error.generic")));
+      lastHeaderKey = "";
+    }
+
+    function setStatus(s) {
+      ctx.status = s;
+      if (s.timeZone) ctx.tz = s.timeZone;
+      renderHeader();
+      var readAt = doc.getElementById("state-read-at");
+      if (readAt) { d.clear(readAt); d.append(readAt, MA.tp("home.stateReadAt", { time: d.ltr(f.time(s.readAt, ctx.tz)) })); }
+    }
+
+    function refreshStatus() {
+      return api.getStatus().then(setStatus, function () {
+        // The panel itself can't reach the control plane: keep the last state and say so.
+        if (ctx.status) {
+          ctx.status = Object.assign({}, ctx.status, { maya: { state: "unreachable" }, lastKnown: { state: ctx.status.maya.state }, lastHeardAt: ctx.status.readAt });
+          lastHeaderKey = "";
+          renderHeader();
+        }
+      });
+    }
+
+    doc.addEventListener("keydown", function (e) {
+      if (e.altKey && e.shiftKey && (e.key === "P" || e.key === "p" || e.code === "KeyP")) {
+        e.preventDefault();
+        if (!ctx.status) return;
+        if (ctx.status.maya.state === "paused") askResume(); else doPause();
+      }
+    });
+
+    // ---- Navigation ----
+
+    function renderNav(section) {
+      d.clear(els.nav);
+      var list = h("ul", null, MA.NAV.map(function (n) {
+        return h("li", { class: n.phone ? "phone" : "wide" },
+          h("a", { href: "#/" + n.route, "aria-current": n.key === section ? "page" : null }, MA.t("nav." + n.key)));
+      }));
+      list.appendChild(h("li", { class: "phone-only" },
+        h("a", { href: "#/more", "aria-current": section === "more" ? "page" : null }, MA.t("nav.more"))));
+      els.nav.appendChild(list);
+    }
+
+    // ---- Routes ----
+
+    function setTitle() {
+      var h1 = els.main.querySelector("h1");
+      var text = "";
+      if (h1) {
+        var copy = h1.cloneNode(true);
+        Array.prototype.forEach.call(copy.querySelectorAll(".pill"), function (p) { p.parentNode.removeChild(p); });
+        text = copy.textContent.trim();
+      }
+      doc.title = (text ? text + " \u00B7 " : "") + MA.t("app.title");
+    }
+
+    function render(focus) {
+      leaveFns.forEach(function (fn) { try { fn(); } catch (e) { /* keep going */ } });
+      leaveFns = [];
+      var route = parseHash(root.location.hash);
+      var token = ++renderToken;
+      renderNav(route.section);
+      d.clear(els.main);
+      els.main.appendChild(h("p", { class: "loading", role: "status" }, MA.t("loading")));
+      if (!route.view) {
+        d.clear(els.main);
+        d.append(els.main, [h("h1", null, MA.t("notFound.title")), h("p", null, h("a", { href: "#/home" }, MA.t("notFound.home")))]);
+        setTitle();
+        els.main.setAttribute("data-rendered", String(token));
+        return;
+      }
+      Promise.resolve().then(function () { return V[route.view](ctx, route.params, route.query); }).then(function (content) {
+        if (token !== renderToken) return;
+        d.clear(els.main);
+        d.append(els.main, content);
+        setTitle();
+        els.main.setAttribute("data-rendered", String(token)); // lets tests (and you, in dev tools) see a screen finished
+        if (focus) els.main.focus();
+      }, function (err) {
+        if (token !== renderToken) return;
+        d.clear(els.main);
+        d.append(els.main, [h("h1", null, MA.t("error.title")), ui.errorCard(err, function () { render(true); })]);
+      });
+    }
+
+    // ---- Preview controls (made-up data only) ----
+
+    function renderPreview() {
+      if (api.kind !== "mock") { els.banner.hidden = true; return; }
+      els.banner.hidden = false;
+      var mayaSelect = h("select", { id: "pv-maya" },
+        ["running", "paused", "held-whatsapp", "held-setting", "unreachable"].map(function (v) {
+          return h("option", { value: v }, MA.t("preview.maya." + v));
+        }));
+      var waSelect = h("select", { id: "pv-wa" }, MA.api.WHATSAPP_STATES.map(function (v) { return h("option", { value: v }, MA.t("wa." + v)); }));
+      var fail = h("input", { type: "checkbox", id: "pv-fail" });
+      mayaSelect.addEventListener("change", function () { api.preview.setMaya(mayaSelect.value); refreshStatus(); });
+      waSelect.addEventListener("change", function () { api.preview.setWhatsapp(waSelect.value); refreshStatus(); });
+      fail.addEventListener("change", function () { api.preview.setFailNextApply(fail.checked); });
+      d.append(els.banner, [
+        h("p", null, h("strong", null, MA.t("preview.title")), " ", MA.t("preview.text")),
+        h("details", null,
+          h("summary", null, MA.t("preview.controls")),
+          h("div", { class: "preview-controls" },
+            h("label", { for: "pv-maya" }, MA.t("preview.mayaLabel")), mayaSelect,
+            h("label", { for: "pv-wa" }, MA.t("preview.waLabel")), waSelect,
+            h("span", null, fail, " ", h("label", { for: "pv-fail" }, MA.t("preview.failNext"))),
+            h("button", { class: "button", type: "button", on: { click: function () {
+              api.preview.reset(); fail.checked = false; mayaSelect.value = "running"; waSelect.value = "linked";
+              refreshStatus().then(function () { render(false); });
+            } } }, MA.t("preview.reset"))))
+      ]);
+    }
+
+    // Skip links move focus without touching the route.
+    Array.prototype.forEach.call(doc.querySelectorAll(".skip-link"), function (a) {
+      a.addEventListener("click", function (e) {
+        var target = doc.getElementById(a.getAttribute("href").slice(1));
+        if (!target) return;
+        e.preventDefault();
+        if (!target.hasAttribute("tabindex") && target.tagName !== "BUTTON") target.setAttribute("tabindex", "-1");
+        target.focus();
+      });
+    });
+
+    // ---- Start ----
+
+    renderPreview();
+    Promise.all([api.getSession(), api.getStatus()]).then(function (r) {
+      ctx.session = r[0];
+      ctx.tz = r[0].timeZone || "UTC";
+      setStatus(r[1]);
+      root.addEventListener("hashchange", function () {
+        // Only "#/..." is a route; skip links and other anchors leave the screen as it is.
+        if (/^#\//.test(root.location.hash) || !root.location.hash) render(true);
+      });
+      render(false);
+      setInterval(refreshStatus, api.kind === "mock" ? 3000 : 15000);
+    }, function (err) {
+      d.clear(els.main);
+      d.append(els.main, [h("h1", null, MA.t("error.title")), ui.errorCard(err, function () { root.location.reload(); })]);
+    });
+
+    MA.app = { ctx: ctx, render: render, refreshStatus: refreshStatus };
+  }
+
+  MA.parseHash = parseHash;
+  if (doc && doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start);
+  else if (doc) start();
+})(typeof window !== "undefined" ? window : globalThis);

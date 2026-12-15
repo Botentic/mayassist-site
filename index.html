@@ -1,51 +1,48 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mayassist</title>
-<meta name="description" content="Maya, an AI assistant that arranges meetings for the person she works for. Private pilot.">
+<meta name="description" content="Maya, an AI assistant that coordinates and books meetings by chat for the person who set her up. Private pilot.">
 <meta name="robots" content="noindex">
-<style>
-  :root { --bg:#fbfaf7; --fg:#1d1d1f; --muted:#5f5f66; --line:#e6e3dc; --accent:#3a5bd9; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#141416; --fg:#ececef; --muted:#a2a2ab; --line:#2a2a2f; --accent:#8ea4ff; } }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
-  main { max-width:680px; margin:0 auto; padding:72px 20px 48px; }
-  h1 { font-size:2.2rem; margin:0 0 8px; letter-spacing:-0.02em; }
-  .lead { font-size:1.2rem; color:var(--muted); margin:0 0 36px; }
-  h2 { font-size:1.1rem; margin:32px 0 8px; }
-  p, li { color:var(--fg); }
-  ul { padding-left:20px; }
-  a { color:var(--accent); }
-  .note { border:1px solid var(--line); border-radius:10px; padding:14px 16px; color:var(--muted); }
-  footer { max-width:680px; margin:0 auto; padding:24px 20px 48px; border-top:1px solid var(--line); color:var(--muted); font-size:0.95rem; }
-  footer a { margin-right:16px; }
-</style>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-<main>
-  <h1>Mayassist</h1>
-  <p class="lead">Maya is an AI assistant that coordinates and books meetings by chat, on behalf of the person who set her up.</p>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <a class="wordmark" href="/">Mayassist</a>
+  <nav class="site-nav" aria-label="Site">
+    <a href="/how-it-works">How it works</a>
+    <a href="/safety">Safety and privacy</a>
+  </nav>
+</header>
+<main class="site-main" id="main">
+  <h1>Maya coordinates with the people in your life, on your behalf.</h1>
+  <p class="lead">She chats with each person, finds a time that works, and books it into the calendar she has been given.</p>
 
-  <h2>What Maya does</h2>
-  <ul>
-    <li>Answers the people who message her, in their own language.</li>
-    <li>Finds a time that works for everyone, and books it into the calendar she has been given.</li>
-    <li>Asks the person to confirm the details before she books anything.</li>
-    <li>Says that she is an AI, in her first message and whenever she is asked.</li>
+  <ul class="points">
+    <li>She says she is an AI, in her first message and whenever she is asked.</li>
+    <li>She confirms the details before she books anything.</li>
+    <li>Each person gets their own separate conversation.</li>
   </ul>
 
-  <h2>Status</h2>
   <p class="note">Maya is in a small, private, invitation-only pilot. She is not available to the public.</p>
+
+  <p class="next-links">
+    <a class="chevron" href="/how-it-works">How it works</a>
+    <a class="chevron" href="/safety">Safety and privacy</a>
+  </p>
 
   <h2>Contact</h2>
   <p><a href="mailto:team@mayassist.ai">team@mayassist.ai</a></p>
 </main>
-<footer>
+<footer class="site-footer">
   <a href="/privacy">Privacy</a>
-  <a href="/privacy-he">פרטיות (עברית)</a>
+  <a href="/privacy-he" lang="he" dir="rtl">פרטיות (עברית)</a>
   <a href="/terms">Terms</a>
+  <a href="mailto:team@mayassist.ai">team@mayassist.ai</a>
 </footer>
 </body>
 </html>
