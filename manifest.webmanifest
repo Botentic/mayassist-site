@@ -1,0 +1,13 @@
+{
+  "name": "Mayassist",
+  "short_name": "Mayassist",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#fbfaf7",
+  "theme_color": "#fbfaf7",
+  "icons": [
+    { "src": "/assets/brand/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/brand/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/assets/brand/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
