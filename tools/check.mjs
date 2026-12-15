@@ -127,7 +127,8 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 const PAIRS = [
   ["fg", "bg"], ["muted", "bg"], ["accent", "bg"], ["fg", "surface"], ["muted", "surface"], ["accent", "surface"],
   ["accent-fg", "accent"], ["danger", "surface"], ["accent-fg", "danger"],
-  ["hero-fg", "hero"], ["hero-muted", "hero"]
+  ["hero-fg", "hero"], ["hero-muted", "hero"], ["hero-fg", "hero-2"], ["hero-muted", "hero-2"],
+  ["info", "surface"]
 ];
 const rows = [];
 for (const [mode, t] of [["light", light], ["dark", dark]]) {
@@ -139,6 +140,19 @@ for (const [mode, t] of [["light", light], ["dark", dark]]) {
   const banner = ratio("#1d1d1f", t["needs-you"]);
   rows.push(`${mode.padEnd(5)} banner text on needs-you ${banner.toFixed(2)}:1`);
   if (banner < 4.5) fail(`contrast ${mode}: preview banner text is ${banner.toFixed(2)}:1`);
+}
+
+// 10. Logo files: every image a page names exists, and the panel's copies match assets/brand.
+for (const f of htmlFiles) {
+  const base = f.startsWith("app/") ? "app" : "";
+  for (const m of read(f).matchAll(/<(?:img|link)\b[^>]*\b(?:src|href)="([^"]+\.(?:svg|png))"/g)) {
+    const p = m[1].startsWith("/") ? m[1].slice(1) : join(base, m[1]);
+    if (!existsSync(join(ROOT, p))) fail(`${f}: image ${m[1]} is missing`);
+  }
+}
+for (const name of ["mark.svg", "logo-horizontal.svg", "favicon.svg", "favicon-32.png", "apple-touch-icon.png"]) {
+  const a = join(ROOT, "assets/brand", name), b = join(ROOT, "app/img", name);
+  if (!existsSync(a) || !existsSync(b) || !readFileSync(a).equals(readFileSync(b))) fail(`app/img/${name} differs from assets/brand/${name} (run tools/logo/build.py)`);
 }
 
 console.log("Contrast:\n  " + rows.join("\n  "));

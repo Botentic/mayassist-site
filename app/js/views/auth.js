@@ -53,7 +53,7 @@
 
     return h("div", { class: "signin" },
       h("div", { class: "signin-card card" },
-        h("p", { class: "brand-lg" }, h("span", { class: "orb", "aria-hidden": "true" }), "Mayassist"),
+        h("p", { class: "brand-lg" }, h("img", { src: "img/logo-horizontal.svg", alt: "Mayassist", width: "211", height: "34" })),
         h("h1", null, MA.t("signin.title")),
         opts.lapsed ? h("p", { class: "note", role: "status" }, MA.t("signin.lapsed")) : null,
         opts.outcome && opts.outcome !== "ok" ? h("p", { class: "note", role: "status" },

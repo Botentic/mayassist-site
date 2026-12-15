@@ -8,6 +8,9 @@
 <!-- Which backend: "mock" = made-up data in the browser (this repo's default); "http" = mayassist-server. -->
 <meta name="mayassist-api" content="mock">
 <title>Owner panel · Mayassist</title>
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/panel.css">
 </head>
@@ -16,7 +19,7 @@
 <a class="skip-link" href="#pause-maya">Skip to Pause Maya</a>
 <div class="preview-banner" id="preview" hidden></div>
 <header class="panel-header">
-  <span class="brand">Mayassist</span>
+  <span class="brand"><img src="img/logo-horizontal.svg" alt="Mayassist" width="149" height="24"></span>
   <div class="states" id="states" aria-live="polite" aria-label="Maya's state"></div>
   <div class="pause-area" id="pause-area"></div>
   <div class="account" id="account"></div>

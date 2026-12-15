@@ -4,8 +4,8 @@
 /* ---- Header and footer ---- */
 .site-header { position: sticky; inset-block-start: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-block-end: 1px solid var(--line); }
 .site-header .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); max-inline-size: var(--column-wide); margin-inline: auto; padding-block: var(--space-3); padding-inline: 20px; }
-.wordmark { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 700; font-size: 1.1rem; color: var(--fg); text-decoration: none; margin-inline-end: auto; letter-spacing: -0.01em; }
-.wordmark .mark { inline-size: 26px; block-size: 26px; flex: none; }
+.wordmark { display: inline-flex; align-items: center; margin-inline-end: auto; padding-block: var(--space-1); }
+.wordmark img { display: block; block-size: 28px; inline-size: auto; }
 .site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); }
 .site-nav a { color: var(--fg); text-decoration: none; padding-block: var(--space-2); }
 .site-nav a:hover { color: var(--accent); }
@@ -46,7 +46,7 @@
 .band.alt { background: var(--surface); border-block: 1px solid var(--line); }
 
 /* The lead band: a flat accent field with a faint grid, the words on one side and Maya at work on the other. */
-.hero { background-color: var(--hero); color: var(--hero-fg); background-image: linear-gradient(var(--hero-line) 1px, transparent 1px), linear-gradient(90deg, var(--hero-line) 1px, transparent 1px); background-size: 48px 48px; background-position: -1px -1px; }
+.hero { background-color: var(--hero); color: var(--hero-fg); background-image: linear-gradient(color-mix(in srgb, var(--hero-fg) 10%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--hero-fg) 10%, transparent) 1px, transparent 1px), linear-gradient(120deg, var(--hero), var(--hero-2)); background-size: 48px 48px, 48px 48px, auto; background-position: -1px -1px, -1px -1px, 0 0; }
 .hero .inner { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: center; }
 .hero h1 { font-size: clamp(2.3rem, 5.4vw, 3.4rem); line-height: 1.04; letter-spacing: -0.03em; margin-block: 0 var(--space-4); }
 .hero .lead { color: var(--hero-muted); margin-block-end: var(--space-5); }
@@ -64,7 +64,7 @@
 .stage { position: relative; display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: 22px; background: var(--surface); color: var(--fg); box-shadow: 0 24px 60px rgb(0 0 0 / 0.28); }
 .stage .label { margin: 0; font-size: 0.8rem; color: var(--muted); }
 .stage .maya-node { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
-.orb { inline-size: 40px; block-size: 40px; flex: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffffff 0 8%, var(--accent) 45%, var(--hero) 100%); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+.maya-node .mark { inline-size: 52px; block-size: auto; flex: none; }
 .maya-node strong { display: block; }
 .maya-node span { color: var(--muted); font-size: 0.9rem; }
 .threads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }

@@ -18,7 +18,8 @@ h2 { font-size: 1.05rem; margin-block: var(--space-5) var(--space-2); }
 
 /* ---- Header ---- */
 .panel-header { position: sticky; inset-block-start: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding-block: var(--space-3); padding-inline: var(--space-4); background: var(--surface); border-block-end: 1px solid var(--line); }
-.brand { font-weight: 700; margin-inline-end: var(--space-2); }
+.brand { display: inline-flex; align-items: center; margin-inline-end: var(--space-2); }
+.brand img { display: block; block-size: 24px; inline-size: auto; }
 .states { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-inline-end: auto; }
 .pause-area .confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .header-note { padding-block: var(--space-2); padding-inline: var(--space-4); border-block-end: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: 0.95rem; }
@@ -132,8 +133,8 @@ body[data-mode="signin"], body[data-mode="setup"] { padding-block-end: 0; }
 .signin { display: grid; place-items: center; min-block-size: calc(100vh - 200px); padding-block: var(--space-6); }
 .signin-card { inline-size: min(100%, 460px); padding: var(--space-6); border-radius: 20px; box-shadow: 0 20px 50px rgb(0 0 0 / 0.08); }
 .signin-card h1 { font-size: 1.7rem; }
-.brand-lg { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); font-weight: 700; font-size: 1.1rem; }
-.orb { inline-size: 28px; block-size: 28px; flex: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffffff 0 8%, var(--accent) 45%, var(--hero) 100%); }
+.brand-lg { margin: 0 0 var(--space-5); }
+.brand-lg img { display: block; block-size: 34px; inline-size: auto; }
 .button.provider { inline-size: 100%; min-block-size: 46px; font-weight: 600; background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .preview-choice { margin-block: var(--space-4); border-style: dashed; }
 .preview-choice legend { font-weight: 600; font-size: 0.9rem; }

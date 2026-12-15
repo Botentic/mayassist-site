@@ -1,6 +1,7 @@
 /* Mayassist design tokens. One source for the public site (assets/) and the owner panel (app/css/).
  * The two copies must stay identical: `npm run check` compares them.
- * Today's palette from the live pages, plus state colours for the panel (SITE_DESIGN.md §7).
+ * Accent colours come from the logo's violet-to-blue stroke (assets/brand/README.md); state colours for the
+ * panel are from SITE_DESIGN.md §7. Every text pair is checked for contrast by `npm run check`.
  * No web font and no external request: the system font stack. */
 
 :root {
@@ -11,20 +12,28 @@
   --line: #e6e3dc;
   --surface: #ffffff;
 
-  /* Accent (today's blue). Alternative under review: teal #0f8b8d / dark #5cc8c9 */
-  --accent: #3a5bd9;
+  /* Brand: the logo's stroke, left to right. For the mark and decoration, not for text:
+   * the blue and cyan are too light for text on the page background. */
+  --brand-violet: #7609fc;
+  --brand-indigo: #6427fb;
+  --brand-blue: #256bfd;
+  --brand-cyan: #00a0fd;
+  --brand-gradient: linear-gradient(90deg, #7609fc 0%, #6427fb 45%, #256bfd 72%, #00a0fd 100%);
+
+  /* Accent: a point on the logo's gradient that is dark enough for text and buttons. */
+  --accent: #4947fb;
   --accent-fg: #ffffff;
 
-  /* The home page's lead band: one flat field of the accent family, with its own text colours. */
-  --hero: #2b45c2;
+  /* The home page's lead band: violet to blue, darkened so white text reads at both ends. */
+  --hero: #4a1fc4;
+  --hero-2: #1a56d6;
   --hero-fg: #ffffff;
-  --hero-muted: #dfe5ff;
-  --hero-line: #4f68d6;
+  --hero-muted: #ebe4ff;
 
   /* States. Never used without a word beside them. */
   --ok: #2f855a;        /* Running */
   --needs-you: #b7791f; /* Paused, things waiting for the owner */
-  --info: #3a5bd9;      /* Applying */
+  --info: #4947fb;      /* Applying */
   --danger: #c2410c;    /* Held, Urgent, Pause pressed */
   --off: #8a8a92;       /* Can't reach */
 
@@ -56,15 +65,15 @@
     --muted: #a2a2ab;
     --line: #2a2a2f;
     --surface: #1c1c20;
-    --accent: #8ea4ff;
+    --accent: #a98bff;
     --accent-fg: #141416;
-    --hero: #18224f;
+    --hero: #2a0f6e;
+    --hero-2: #0f2f6e;
     --hero-fg: #f2f4ff;
-    --hero-muted: #c3cbf5;
-    --hero-line: #2d3a78;
+    --hero-muted: #c9c3f5;
     --ok: #68d391;
     --needs-you: #f6c56b;
-    --info: #8ea4ff;
+    --info: #a98bff;
     --danger: #fb8a5c;
     --off: #8a8a92;
   }
