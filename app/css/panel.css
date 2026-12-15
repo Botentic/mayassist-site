@@ -28,7 +28,7 @@ h2 { font-size: 1.05rem; margin-block: var(--space-5) var(--space-2); }
 .pill::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: currentColor; flex: none; }
 .pill.running { color: var(--ok); }
 .pill.paused { color: var(--needs-you); }
-.pill.applying { color: var(--info); }
+.pill.applying, .pill.restarting { color: var(--info); }
 .pill.held { color: var(--danger); }
 .pill.unreachable { color: var(--off); }
 .pill > span { color: var(--fg); }

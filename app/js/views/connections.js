@@ -19,7 +19,7 @@
           held ? h("p", { class: "note" }, MA.t(MA.heldKey(heldCode))) : null,
           wa.state === "not_linked" ? h("p", { class: "muted" }, MA.t("conn.waNotLinked")) : null)),
         ui.section("Google", h("div", { class: "card" },
-          h("p", null, ui.pill(g.state === "connected" ? "running" : "unreachable", MA.t("google." + g.state))),
+          h("p", null, ui.pill(g.state === "connected" || g.state === "configured" ? "running" : "unreachable", MA.t("google." + g.state))),
           g.account ? h("p", null, MA.tp("conn.googleAccount", { account: d.ltr(g.account) })) : null,
           g.scopes && g.scopes.length ? [
             h("p", null, MA.t("conn.googleScopes")),

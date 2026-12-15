@@ -11,9 +11,11 @@ Source of the needs: `_design/SITE_DESIGN.md` §2, §5 and §9.
 
 - **One origin.** The control plane serves the panel's files and the API from the same host
   (proposed: `app.mayassist.ai`), never a tenant pod. The panel calls `/api/v1/...` with the session cookie
-  (`__Host-` prefix, `HttpOnly; Secure; SameSite=Lax; Path=/`). No token is kept in JavaScript.
-  Lax, not Strict: the first page after Google sends the owner back is a cross-site navigation, and a
-  Strict cookie would not be sent on it. Writes are still protected by the CSRF header below.
+  (built as `maya_session`, `HttpOnly; Secure; SameSite=Strict; Path=/`). No token is kept in JavaScript.
+  Strict works: the page Google sends the owner back to is static and loads without the cookie, and every
+  API call after it is a same-site fetch that carries it. (An earlier draft of this file asked for Lax; Strict
+  is the safer choice and is what the server built.) A `__Host-` name prefix would also pin the cookie to this
+  host, a small extra worth adding.
 - **Not built yet.** An endpoint the server doesn't have yet answers `501 { "error": { "code": "not_built" } }`;
   the panel says that part isn't ready. As of mayassist-server f4d858d, built: session, status, connections,
   reports, support access. Not built: pause and resume, needs-you, activity, people, profile, proposals, data
@@ -66,8 +68,8 @@ Source of the needs: `_design/SITE_DESIGN.md` §2, §5 and §9.
 
 ## Sign-in (Google)
 
-Owners sign in with Google only, for now. The panel shows one button per provider that `GET /auth/session`
-lists. Sign-in is the OAuth 2.0 authorization code flow with PKCE, run entirely by the server:
+Owners sign in with Google only, for now. The panel shows the Google button; it learns who is signed in from `GET /session` (a 401 means signed
+out). Sign-in is the OAuth 2.0 authorization code flow with PKCE, run entirely by the server:
 
 1. The panel sends the browser to `GET /api/v1/auth/google/start?returnTo=<path>` (a full-page trip, not fetch).
    `returnTo` is a panel path such as `/#/people/p2`. **The server accepts only paths that start with a single
@@ -86,7 +88,7 @@ lists. Sign-in is the OAuth 2.0 authorization code flow with PKCE, run entirely 
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| GET | `/auth/session` | | Signed out: `{ signedIn: false, providers: ["google"] }`. Signed in: `{ signedIn: true, provider: "google", user: { displayName, email }, account: { state: "setup"\|"ready" } }` |
+| GET | `/session` | | `{ owner: { displayName, email }, timeZone }`; `401` when signed out. Proposed addition: `account: { state: "setup"\|"ready" }`; without it the panel assumes `ready` |
 | GET | `/auth/google/start?returnTo=` | | `302` to Google |
 | GET | `/auth/google/callback` | | `302` to `/?signin=<outcome>` with the session cookie set |
 | POST | `/auth/logout` | `{}` | `204`. Ends this session on the server, not only the cookie |
@@ -117,7 +119,7 @@ The order is `about`, `maya`, `phone`, `whatsapp`, `google`, `people`, `test` (`
 | PUT | `/setup/steps/google` | `{ skip: true }` | Setup. Connecting is the trip above, never this call |
 | PUT | `/setup/steps/people` | `{ people: [{ name, phone, tier }] }` | Setup. An empty list marks the step skipped. Nothing is sent to anyone |
 | PUT | `/setup/steps/test` | `{}` | Setup. Maya sends her opening line to `ownerNumber` only. `whatsapp_not_linked` |
-| POST | `/setup/start` | `{}` | The `/auth/session` answer with `account.state: "ready"`. Maya goes from paused to running. `setup_incomplete` |
+| POST | `/setup/start` | `{}` | The `/session` answer with `account.state: "ready"`. Maya goes from paused to running. `setup_incomplete` |
 
 **Setup**: `{ steps: [{ id, state: "todo"|"done"|"skipped", optional }], about, maya, phone, whatsapp: { state,
 acknowledgedAt, pairing }, google: { state, account, scopes }, people: [{ id, name, phone, tier }], tiers,
@@ -139,7 +141,7 @@ connections). The WhatsApp notice's wording is a draft (`noticeVersion: "draft-1
 **Status**
 ```json
 {
-  "maya": { "state": "running|paused|applying|held|unreachable", "since": "…",
+  "maya": { "state": "running|restarting|paused|applying|held|unreachable", "since": "…",
             "reason": { "code": "<hold code, below>" } | null,
             "applying": { "proposalId": "c4", "startedAt": "…", "changes": [] } | null },
   "whatsapp": { "state": "linked|not_linked|down|not_used|unknown", "since": "…" },
@@ -151,7 +153,9 @@ connections). The WhatsApp notice's wording is a draft (`noticeVersion: "draft-1
 ```
 `held` means Maya stopped and is not restarted (a refused setting, or WhatsApp ended the link). The panel offers no
 re-link and no new number after a ban; only Roll back when the cause is a change. `unreachable` means the control
-plane hasn't heard from the in-pod agent for 90 seconds. Hold codes (as built in mayassist-server): `setting_refused`,
+plane hasn't heard from the in-pod agent for 90 seconds; `lastHeardAt: null` means it never has (the panel says
+so). `restarting` is the server's word for starting or stopping outside a change. Connections may report Google
+as `configured` (a Google file is in place) until the engine reports the account and scopes. Hold codes (as built in mayassist-server): `setting_refused`,
 `keeps_stopping` (a crash loop), `operator_needed` (Maya's storage is wrong or missing), `not_linked` (WhatsApp never
 linked: Maya answers no one until it is, and `whatsapp.state` is `not_linked` too), `whatsapp_logged_out`,
 `whatsapp_unlinked`, `whatsapp_elsewhere`, `whatsapp_banned`, `whatsapp_refused`, `whatsapp_keeps_failing`,

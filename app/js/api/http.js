@@ -1,6 +1,7 @@
 /* Mayassist panel: the REAL backend client, for when mayassist-server's control plane serves the panel.
- * Same methods as mock.js. The paths below are this front end's proposal for the server (see app/API.md);
- * nothing here is verified against a running server yet, because it doesn't exist yet.
+ * Same methods as mock.js. Paths follow app/API.md. Checked by reading mayassist-server's control plane
+ * (src/maya_control/app.py at 822eee6), not against a running server: session, status, connections, reports
+ * and support access are built there; the rest answers 501 not_built for now.
  * The panel and the API share one origin, so the session cookie goes with each request and no token is
  * kept in JavaScript. Writes carry a CSRF header the server is asked to check. */
 (function (root) {
@@ -29,7 +30,10 @@
         return res.json().catch(function () { return null; }).then(function (data) {
           if (res.ok) return data;
           var err = (data && data.error) || {};
-          throw new api.ApiError(err.code || (res.status === 401 ? "signed_out" : "http_" + res.status), err.message, res.status);
+          var code = err.code;
+          // The server says "http_401" (or nothing) when there's no session; the panel calls that signed_out.
+          if (res.status === 401 && (!code || code === "http_401")) code = "signed_out";
+          throw new api.ApiError(code || "http_" + res.status, err.message, res.status);
         });
       }, function () {
         throw new api.ApiError("network", "The panel couldn't reach Mayassist.");
@@ -53,7 +57,18 @@
 
     return {
       kind: "http",
-      getAuth: function () { return request("GET", "/auth/session"); },
+      // The server's /session is who is signed in; signed out is a 401. Turned into the panel's auth shape.
+      getAuth: function () {
+        return request("GET", "/session").then(function (s) {
+          var owner = (s && s.owner) || {};
+          return { signedIn: true, provider: "google",
+            user: { displayName: owner.displayName || "", email: owner.email || "" },
+            account: { state: (s && s.account && s.account.state) || "ready" } };
+        }, function (err) {
+          if (err && err.code === "signed_out") return { signedIn: false, providers: api.PROVIDERS.slice() };
+          throw err;
+        });
+      },
       signIn: function (provider, opts) {
         if (api.PROVIDERS.indexOf(provider) < 0) return Promise.reject(new api.ApiError("provider_unknown"));
         opts = opts || {};

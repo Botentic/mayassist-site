@@ -41,7 +41,14 @@
         var grant = state.grant;
         var error = h("p", { class: "form-error", role: "alert" });
         function act(promise) {
-          promise.then(draw, function (err) { error.textContent = MA.strings["error." + err.code] ? MA.t("error." + err.code) : MA.t("error.generic"); });
+          promise.then(draw, function (err) {
+            d.clear(error);
+            if (err && err.code === "step_up_required") {
+              d.append(error, [h("span", null, MA.t("stepUp.support")), " ", ui.stepUpButton(ctx, "/#/support")]);
+              return;
+            }
+            error.textContent = MA.strings["error." + err.code] ? MA.t("error." + err.code) : MA.t("error.generic");
+          });
         }
         d.append(holder, [
           ui.section(MA.t("support.access"), [

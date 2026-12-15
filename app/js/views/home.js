@@ -21,17 +21,18 @@
 
   MA.views.home = function (ctx) {
     var tz = ctx.tz;
-    return Promise.all([ctx.api.listNeedsYou(), ctx.api.listActivity({ days: 2 })]).then(function (r) {
+    return Promise.all([ui.orNotBuilt(ctx.api.listNeedsYou()), ui.orNotBuilt(ctx.api.listActivity({ days: 2 }))]).then(function (r) {
       var needs = r[0], activity = r[1];
       var now = new Date().toISOString();
-      var today = activity.filter(function (a) { return f.isSameDay(a.at, now, tz); });
+      var today = (activity || []).filter(function (a) { return f.isSameDay(a.at, now, tz); });
       return [
         h("h1", null, MA.tp("home.title", { greeting: ui.greeting(tz), name: d.name(ctx.session.owner.displayName) })),
+        !needs ? ui.section(MA.t("home.needsYouPlain"), ui.notBuilt()) :
         ui.section(MA.t("home.needsYou", { count: needs.length }),
           needs.length ? h("ul", { class: "list" }, needs.map(function (i) { return needsYouItem(i, tz); }))
             : ui.empty(MA.t("home.nothingNeedsYou"))),
         ui.section(MA.t("home.today"),
-          today.length ? h("ul", { class: "list" }, today.map(function (a) { return ui.activityItem(a, tz); }))
+          !activity ? ui.notBuilt() : today.length ? h("ul", { class: "list" }, today.map(function (a) { return ui.activityItem(a, tz); }))
             : ui.empty(MA.t("home.quietToday")),
           null),
         h("p", { class: "muted small" }, h("a", { href: "#/activity" }, MA.t("home.allActivity"))),

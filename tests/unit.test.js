@@ -202,10 +202,10 @@ test("a new owner's setup checks each step and keeps Maya paused until Start", a
   assert.equal((await api.listPeople())[0].name, "Sam Test");
 });
 
-test("the real client starts sign-in as a full-page trip and treats a bare 401 as signed out", async () => {
+test("the real client starts sign-in as a full-page trip and treats the server's 401 as signed out", async () => {
   const went = [];
-  const fetch = (url) => Promise.resolve(url.endsWith("/auth/session")
-    ? { ok: false, status: 401, json: () => Promise.resolve(null) }
+  const fetch = (url) => Promise.resolve(url.endsWith("/session")
+    ? { ok: false, status: 401, json: () => Promise.resolve({ error: { code: "http_401", message: "not signed in" } }) }
     : { ok: true, status: 200, json: () => Promise.resolve({}) });
   const http = MA.api.createHttpApi({ fetch, navigate: (u) => went.push(u) });
   http.signIn("google", { returnTo: "/#/people/p 2" });
@@ -216,6 +216,7 @@ test("the real client starts sign-in as a full-page trip and treats a bare 401 a
     "/api/v1/connections/google/start?returnTo=%2F%23%2Fhome",
     "/api/v1/auth/google/start?returnTo=%2F&stepUp=1"
   ]);
-  await assert.rejects(http.getAuth(), (e) => e.code === "signed_out" && e.status === 401);
+  assert.deepEqual(await http.getAuth(), { signedIn: false, providers: ["google"] });
+  await assert.rejects(http.getSession(), (e) => e.code === "signed_out" && e.status === 401);
   await assert.rejects(http.signIn("myspace"), (e) => e.code === "provider_unknown");
 });

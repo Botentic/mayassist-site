@@ -32,7 +32,7 @@ range, e-mail addresses `example.com`), and a yellow banner on every screen says
 
 The panel never sees a Google token. "Continue with Google" is a full-page trip to the control plane, which runs
 the OAuth code flow (PKCE, state, nonce) and sets an HttpOnly session cookie; the panel only asks
-`GET /api/v1/auth/session` who is signed in. Any call that answers `signed_out` brings back the sign-in screen
+`GET /api/v1/session` who is signed in. Any call that answers `signed_out` brings back the sign-in screen
 (`MA.api.guard`). Sign-in asks Google for name and e-mail only; the calendar is a separate, later step.
 
 ## Adding a page
@@ -57,6 +57,13 @@ MA.addPage({
 
 `_config.yml` keeps `app/` out of the mayassist.ai build: the design puts the panel on its own address
 (proposed: `app.mayassist.ai`), served by the control plane.
+
+## Against the real server
+
+`tests/server-shape.test.js` runs the panel with its real client against a fake server that answers like
+mayassist-server's control plane as built today: session, status, connections, reports and support access work,
+and everything else answers "not built yet", which the panel shows calmly instead of as an error. If Pause isn't
+built yet, the panel says to write to team@mayassist.ai to stop Maya.
 
 ## Checks
 

@@ -123,6 +123,7 @@
       }
       if (m.state === "unreachable") {
         var lk = s.lastKnown;
+        if (!s.lastHeardAt) return MA.t("unreachable.never");
         return MA.tp("unreachable.note", {
           time: d.ltr(f.time(s.lastHeardAt, ctx.tz)),
           state: lk ? MA.t("state." + lk.state) : MA.t("state.unknown")
@@ -188,7 +189,9 @@
     function showHeaderError(err) {
       els.headerNote.hidden = false;
       d.clear(els.headerNote);
-      els.headerNote.appendChild(h("span", { role: "alert" }, MA.strings["error." + err.code] ? MA.t("error." + err.code) : MA.t("error.generic")));
+      // Pause is the owner's brake: if the server can't do it yet, say how else to stop Maya.
+      var key = err.code === "not_built" ? "pause.notBuilt" : MA.strings["error." + err.code] ? "error." + err.code : "error.generic";
+      els.headerNote.appendChild(h("span", { role: "alert" }, MA.t(key)));
       lastHeaderKey = "";
     }
 

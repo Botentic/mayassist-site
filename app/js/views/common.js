@@ -39,6 +39,19 @@
     return /^whatsapp_/.test(code || "") ? "held.waFailing" : "held.unknown";
   };
 
+  /** Data the server hasn't built yet stands in as null, so a screen can still show the rest. */
+  ui.orNotBuilt = function (promise) {
+    return promise.catch(function (err) { if (err && err.code === "not_built") return null; throw err; });
+  };
+  ui.notBuilt = function () { return h("p", { class: "muted" }, MA.t("error.not_built")); };
+
+  /** A fresh Google sign-in for a step that needs one; the server sends the owner back to this screen. */
+  ui.stepUpButton = function (ctx, returnTo) {
+    return h("button", { class: "button", type: "button", on: { click: function () {
+      ctx.api.signIn("google", { stepUp: true, returnTo: returnTo });
+    } } }, MA.t("stepUp.button"));
+  };
+
   ui.section = function (title, children, opts) {
     opts = opts || {};
     var id = "s-" + Math.random().toString(36).slice(2, 8);
@@ -53,6 +66,7 @@
     var code = err && err.code;
     var key = "error." + code;
     var message = MA.strings[key] ? MA.t(key) : MA.t("error.generic");
+    if (code === "not_built") return h("div", { class: "card" }, h("p", { class: "muted" }, message));
     return h("div", { class: "card error-card", role: "alert" },
       h("p", null, message),
       retry ? h("button", { class: "button", type: "button", on: { click: retry } }, MA.t("action.tryAgain")) : null);

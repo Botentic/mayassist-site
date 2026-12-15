@@ -137,7 +137,9 @@
     "state.held": "Held",
     "state.unreachable": "Can't reach Maya",
     "state.unknown": "unknown",
+    "state.restarting": "Restarting",
     "state.withSince": "Maya: {state} since {time}",
+    "unreachable.never": "Mayassist hasn't heard from Maya yet. She may still be starting.",
     "unreachable.note": "Last heard from Maya at {time}, when she was {state}. What you see is from then.",
     "apply.headerNote": "Maya is restarting to apply a change. She finishes what she's doing first, so it can take up to 10 minutes. You can keep using the panel.",
     "apply.whatChanges": "What's changing",
@@ -161,6 +163,7 @@
     "wa.unknown": "Unknown",
     "google.connected": "Connected",
     "google.not_connected": "Not connected",
+    "google.configured": "Set up",
 
     // Pause
     "pause.pause": "Pause Maya",
@@ -169,6 +172,7 @@
     "pause.resumeAsk": "Resume Maya? She'll start answering people again.",
     "pause.resumeYes": "Resume",
     "pause.shortcut": "Shortcut: Alt+Shift+P",
+    "pause.notBuilt": "Pausing from the panel isn't ready yet. To stop Maya now, write to team@mayassist.ai.",
     "pause.cantNow": "Pause isn't available while Maya is held or can't be reached.",
 
     // Home
@@ -177,6 +181,7 @@
     "home.afternoon": "Good afternoon",
     "home.evening": "Good evening",
     "home.needsYou": "Needs you ({count})",
+    "home.needsYouPlain": "Needs you",
     "home.nothingNeedsYou": "Nothing needs you right now.",
     "home.confirmBooking": "Confirm {title} on {when} with {person}",
     "home.proposalWaiting": "A change is waiting for your approval, proposed by {author}",
@@ -396,6 +401,9 @@
 
     // Errors
     "error.title": "Something went wrong",
+    "error.step_up_required": "Please sign in again to confirm it's you.",
+    "stepUp.button": "Sign in again",
+    "stepUp.support": "Giving or ending support access needs a fresh sign-in.",
     "error.generic": "Something went wrong. Nothing was changed.",
     "error.network": "The panel couldn't reach Mayassist. Check your connection and try again.",
     "error.unreachable": "Maya can't be reached right now, so nothing was changed.",
