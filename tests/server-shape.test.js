@@ -1,7 +1,5 @@
-// The panel with its REAL client (http.js) against a fake server that answers like mayassist-server's control
-// plane as built (src/maya_control/app.py and status.py at 822eee6, signed_out and skills/updates from 0437e18): session, status, connections, reports and
-// support access are built; everything else answers 501 not_built. This checks the panel copes with what
-// exists today. It is a copy of the server's shapes, so it goes stale if the server changes.
+// The panel with its REAL client (http.js) against a fake server that answers in the shapes app/API.md marks as
+// built; everything else answers 501 not_built. It is a copy of those shapes, so it goes stale if they change.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -150,9 +148,8 @@ test("Skills and updates on the built server, before Maya reports a version", as
   assert.deepEqual(p.errors, []);
 });
 
-// GET /setup as mayassist-server builds it (src/maya_control/setup.py setup_out, 365e3fd): only the phone and
-// WhatsApp steps are built. /session has no account.state yet; the test adds it (asked of the server).
-const SERVER_NOTICE = require("../app/js/api/mock-data.js").WA_NOTICE;
+// GET /setup as built: only the phone and WhatsApp steps, and no Start.
+const SERVER_NOTICE = { version: "early-1", text: "A notice only this test's server has. It is shown as it is." };
 function serverSetup(waState) {
   const ids = [["about", false], ["maya", false], ["phone", false], ["whatsapp", false], ["google", true], ["people", true], ["test", false]];
   return {
@@ -161,7 +158,7 @@ function serverSetup(waState) {
     about: null, maya: null,
     phone: { mayaNumber: "+15555550100", ownerNumber: "+15555550199", kind: "spare_phone" },
     whatsapp: { state: waState, acknowledgedAt: null, pairing: null, available: waState !== "not_available",
-      linkKind: "whatsapp_unofficial", notice: { version: "early-1", text: SERVER_NOTICE.text } },
+      notice: { version: "early-1", text: SERVER_NOTICE.text } },
     google: { state: "not_connected", account: null, scopes: [] },
     people: [], tiers: [], test: null, canStart: false, started: false
   };

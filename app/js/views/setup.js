@@ -2,18 +2,15 @@
  * Steps: About you, Your Maya, Maya's phone, WhatsApp, Google Calendar (can skip), People (can skip),
  * Test and start. Each step is saved on the server as it is finished, so the owner can stop and come back.
  * Maya stays paused until the owner presses Start Maya. Nothing is sent to anyone before the test message,
- * and that one goes only to the owner's own number. */
+ * and that one goes only to the owner's own number.
+ * A server that lists "start" in notBuilt has no Start step: there Maya starts by herself once WhatsApp is linked.
+ * The WhatsApp step then says so before a code can be asked for, and opens the panel when she is running. */
 (function (root) {
   "use strict";
   var MA = root.MA, d = MA.dom, h = d.h, f = MA.format, api = MA.api, ui = MA.views.ui;
-  var PHONE = /^\+[0-9][0-9 ]{6,19}$/;
 
   /* Setup's own wording wins for codes that mean something else elsewhere (busy, locked, not_available). */
-  function errText(err) {
-    var code = err && err.code;
-    if (MA.strings["setup.error." + code]) return MA.t("setup.error." + code);
-    return MA.strings["error." + code] ? MA.t("error." + code) : MA.t("error.generic");
-  }
+  function errText(err) { return ui.errText(err, "setup.error."); }
   /* Steps the server lists in notBuilt (their save answers 501) are shown as not ready, and passed by. */
   function notBuilt(s, id) { return (s.notBuilt || []).indexOf(id) >= 0; }
   function isClosed(state) { return state === "done" || state === "skipped"; }
@@ -22,14 +19,21 @@
   MA.views.setup = function (ctx, opts) {
     opts = opts || {};
     var holder = h("div", { class: "setup" });
-    var st = { setup: null, current: null, timer: null, flash: null };
+    // Outside the redrawn part, so a screen reader hears the linking code when it arrives.
+    var live = h("p", { class: "visually-hidden", role: "status" });
+    var st = { setup: null, current: null, timer: null, watch: 0, loads: 0, flash: null, acceptAgain: false, left: false };
     var preview = ctx.api.kind === "mock";
-    ctx.onLeave(stopPolling);
+    ctx.onLeave(function () { st.left = true; stopPolling(); });
 
-    function stopPolling() { if (st.timer) { clearTimeout(st.timer); st.timer = null; } }
+    function stopPolling() { st.watch += 1; if (st.timer) { clearTimeout(st.timer); st.timer = null; } }
+    function say(text) { if (live.textContent !== text) live.textContent = text; }
+    /** True when Maya starts by herself once WhatsApp is linked. */
+    function startsItself(s) { return notBuilt(s, "start"); }
+    function isLinked(s) { return s.whatsapp.state === "linked"; }
 
     function firstOpen(s, from) {
       var ids = api.SETUP_STEPS;
+      if (startsItself(s) && isLinked(s)) return "whatsapp"; // it says Maya is starting, and opens the panel
       for (var i = from || 0; i < ids.length; i++) {
         var step = s.steps.filter(function (x) { return x.id === ids[i]; })[0];
         if (!isClosed(step.state) && !notBuilt(s, ids[i])) return ids[i];
@@ -44,17 +48,33 @@
     function save(id, data, button, error, stay) {
       button.disabled = true;
       error.textContent = "";
+      st.loads += 1; // an answer to an earlier GET /setup is older than this
       return ctx.api.saveSetupStep(id, data).then(function (s) {
+        if (st.left) return s;
         st.setup = s;
-        if (stay) draw(false); else goNext();
+        if (st.current !== id) draw(false); else if (stay) draw(true); else goNext();
         return s;
       }, function (err) {
+        if (st.left || st.current !== id) return null;
         button.disabled = false;
         error.textContent = errText(err);
         error.dataset.code = (err && err.code) || "";
+        if (err && err.uncertain) reread(id, button);
+        else button.focus();
         return null;
       });
     }
+    /** The answer to a save never came: show what the server has now. A form being filled in is left as it is. */
+    function reread(id, button) {
+      var before = stateOf(st.setup, id);
+      load().then(function (s) {
+        if (!s || st.current !== id) return;
+        if (id === "whatsapp") { st.flash = MA.t("error.uncertain"); draw(true); }
+        else if (stateOf(s, id) !== before) goNext(); // it had gone through
+        else button.focus();
+      }, function () { /* the line on screen still holds */ });
+    }
+    function stateOf(s, id) { return s.steps.filter(function (x) { return x.id === id; })[0].state; }
 
     function nav(primary, extra) {
       var i = api.SETUP_STEPS.indexOf(st.current);
@@ -163,17 +183,17 @@
         error, nav(submit));
       form.addEventListener("submit", function (e) {
         e.preventDefault();
-        var bad = false;
+        var bad = false, numbers = {};
         ["maya-number", "owner-number"].forEach(function (id) {
           var el = form.elements[id];
-          var ok = PHONE.test(el.value.trim());
+          var ok = numbers[id] = f.phone(el.value);
           form.querySelector("#" + id + "-hint").textContent = ok ? "" : MA.t("setup.phone.badNumber");
           el.setAttribute("aria-invalid", ok ? "false" : "true");
           if (!ok) bad = true;
         });
         if (bad) { error.textContent = MA.t("form.fixFirst"); return; }
         var kind = form.querySelector('input[name="kind"]:checked');
-        save("phone", { mayaNumber: form.elements["maya-number"].value.trim(), ownerNumber: form.elements["owner-number"].value.trim(), kind: kind ? kind.value : "spare_phone" }, submit, error);
+        save("phone", { mayaNumber: numbers["maya-number"], ownerNumber: numbers["owner-number"], kind: kind ? kind.value : "spare_phone" }, submit, error);
       });
       return form;
     }
@@ -183,9 +203,14 @@
       var error = h("p", { class: "form-error", role: "alert" });
       var zone = (s.about && s.about.timeZone) || f.viewerZone() || "UTC";
       var pairing = w.pairing || null;
+      var linkStarts = startsItself(s);
+      var flash = st.flash ? h("p", { class: "form-error", role: "alert" }, st.flash) : null;
+      st.flash = null;
       if (w.state === "linked") {
+        var linkedTo = h("p", null, ui.pill("running", MA.t("wa.linked")), " ", MA.tp("setup.wa.linkedTo", { number: d.ltr(s.phone && s.phone.mayaNumber) }));
+        if (linkStarts) return [linkedTo, h("p", { class: "note", role: "status" }, MA.tp("setup.wa.starting", { email: ui.supportEmail() })), nav(null)];
         return [
-          h("p", null, ui.pill("running", MA.t("wa.linked")), " ", MA.tp("setup.wa.linkedTo", { number: d.ltr(s.phone.mayaNumber) })),
+          linkedTo,
           nav(h("button", { class: "button primary", type: "button", on: { click: goNext } }, MA.t("setup.next")))
         ];
       }
@@ -196,20 +221,25 @@
         return [h("p", null, MA.t("setup.wa.needsPhone")),
           nav(h("button", { class: "button primary", type: "button", on: { click: function () { go("phone"); } } }, MA.t("setup.step.phone")))];
       }
-      /* A new code needs the notice the owner already accepted, so the version is the one the server shows now. */
+      /* Only the button under the notice calls this, so what is sent is the version on the screen. */
       function askCode(button) {
-        if (!w.notice || !w.notice.version) { error.textContent = MA.t("setup.wa.noNotice"); return; }
         save("whatsapp", { acknowledge: true, noticeVersion: w.notice.version }, button, error, true).then(function (r) {
-          if (!r && error.dataset.code === "notice_changed") { st.flash = error.textContent; refresh(); }
+          var code = r ? "" : error.dataset.code;
+          if (r) st.acceptAgain = false;
+          if (code === "notice_changed") st.acceptAgain = true; // the new notice has to be ticked again
+          if (["notice_changed", "busy", "already_linked"].indexOf(code) < 0) return;
+          st.flash = error.textContent;
+          load().then(function (now) { if (now && st.current === "whatsapp") draw(true); }, function () { /* the error stays */ });
         });
       }
+      var startsNote = linkStarts ? h("p", { class: "card warn-card" }, MA.t("setup.wa.startsNow")) : null;
       if (pairing && (pairing.state === "code" || pairing.state === "waiting")) {
-        poll();
-        var again = h("button", { class: "button", type: "button", on: { click: function () { askCode(this); } } }, MA.t("setup.wa.newCode"));
         if (pairing.state === "waiting") {
-          return [h("p", { role: "status" }, MA.t("setup.wa.codeComing")), error, nav(null)];
+          return [flash, startsNote, h("p", { role: "status" }, MA.t("setup.wa.codeComing")), error, nav(null)];
         }
+        /* No "new code" button here: the server gives one code at a time, so it comes back when this one ends. */
         return [
+          flash, startsNote,
           h("p", null, MA.t("setup.wa.codeIntro")),
           h("p", { class: "pair-code" }, d.ltr(pairing.code, "code")),
           h("ol", { class: "need-list" }, ["setup.wa.how1", "setup.wa.how2", "setup.wa.how3"].map(function (k) { return h("li", null, MA.t(k)); })),
@@ -217,22 +247,19 @@
           h("p", { class: "muted", role: "status" }, MA.t("setup.wa.waiting")),
           preview ? h("p", null, h("button", { class: "button", type: "button", id: "pv-link-now", on: { click: function () {
             ctx.api.preview.linkWhatsappNow();
-            stopPolling();
-            refresh();
+            load().then(function (now) { if (now && st.current === "whatsapp") draw(true); });
           } } }, MA.t("setup.wa.previewLink"))) : null,
           error,
-          nav(again)
+          nav(null)
         ];
       }
-      var flash = st.flash ? h("p", { class: "form-error", role: "alert" }, st.flash) : null;
-      st.flash = null;
       var failed = pairing && pairing.state === "failed"
         ? h("p", { class: "form-error" }, MA.t(MA.strings["setup.wa.failed." + pairing.reason] ? "setup.wa.failed." + pairing.reason : "setup.wa.failed"))
         : null;
       if (!w.notice || !w.notice.text) {
         return [failed, h("p", { class: "form-error" }, MA.t("setup.wa.noNotice")), nav(null)];
       }
-      var accepted = Boolean(w.acknowledgedAt);
+      var accepted = Boolean(w.acknowledgedAt) && !st.acceptAgain;
       var ack = h("input", { type: "checkbox", id: "wa-ack", checked: accepted });
       var submit = h("button", { class: "button primary", type: "button", on: { click: function () {
         if (!ack.checked) { error.textContent = MA.t("setup.wa.ackFirst"); ack.focus(); return; }
@@ -246,25 +273,65 @@
           h("h3", null, MA.t("setup.wa.noticeTitle")),
           h("p", null, w.notice.text),
           h("p", { class: "muted small" }, MA.tp("setup.wa.noticeVersion", { version: d.ltr(w.notice.version, "code") }))),
+        startsNote,
         h("div", { class: "radio" }, ack, h("label", { for: "wa-ack" }, MA.t("setup.wa.ack"))),
         accepted ? h("p", { class: "muted small" }, MA.tp("setup.wa.acceptedAt", { time: d.ltr(f.time(w.acknowledgedAt, zone)) })) : null,
         error, nav(submit)
       ];
     }
 
-    function poll() {
+    /** GET /setup into st.setup; null when the page has moved on or a save has overtaken it. */
+    function load() {
+      var mine = ++st.loads;
+      return ctx.api.getSetup().then(function (s) {
+        if (st.left || mine !== st.loads) return null;
+        st.setup = s;
+        return s;
+      });
+    }
+    /** Look again in a few seconds, and keep looking when one look fails. look() resolves to true when it is done. */
+    function watch(look) {
       stopPolling();
+      if (st.left) return;
+      var mine = st.watch;
+      function again(done) { if (!done && mine === st.watch && !st.left) watch(look); }
       st.timer = setTimeout(function () {
         st.timer = null;
-        ctx.api.getPairing().then(function (w) {
-          if (st.current !== "whatsapp") return;
-          var p = w.pairing && w.pairing.state;
-          var shown = st.setup.whatsapp.pairing && st.setup.whatsapp.pairing.state;
-          if (w.state === "linked" || p !== shown) refresh(); else poll();
-        }, function () { poll(); });
+        look(function () { return mine === st.watch && !st.left; }).then(again, function () { again(false); });
       }, preview ? 1000 : 3000);
     }
-    function refresh() { return ctx.api.getSetup().then(function (s) { st.setup = s; draw(false); }); }
+    function watchPairing() {
+      watch(function (current) {
+        return ctx.api.getPairing().then(function (w) {
+          if (!current()) return true;
+          var p = w.pairing || {}, shown = st.setup.whatsapp.pairing || {};
+          if (w.state !== "linked" && p.state === shown.state && (p.code || null) === (shown.code || null)) return false;
+          return load().then(function (s) {
+            if (!s || !current()) return false;
+            draw(false);
+            return true;
+          });
+        });
+      });
+    }
+    /** WhatsApp is linked and Maya starts by herself: open the panel when the server says she has run. */
+    function watchStart() {
+      watch(function (current) {
+        return ctx.api.getAuth().then(function (auth) {
+          if (!current()) return true;
+          if (auth.signedIn && auth.account.state !== "ready") return false;
+          opts.onStarted(auth);
+          return true;
+        });
+      });
+    }
+    /** What this screen waits for, if anything. */
+    function follow(s) {
+      stopPolling();
+      var p = s.whatsapp.pairing && s.whatsapp.pairing.state;
+      if (startsItself(s) && isLinked(s)) watchStart();
+      else if (st.current === "whatsapp" && !isLinked(s) && (p === "code" || p === "waiting")) watchPairing();
+    }
 
     function googleStep(s) {
       var g = s.google;
@@ -277,6 +344,7 @@
       }
       var connect = h("button", { class: "button primary", type: "button", on: { click: function () {
         connect.disabled = true;
+        ctx.onReturn(function () { connect.disabled = false; });
         error.textContent = "";
         ctx.api.connectGoogle({ returnTo: "/#/home" }).then(function (next) { st.setup = next; goNext(); },
           function (err) { connect.disabled = false; error.textContent = errText(err); });
@@ -317,7 +385,7 @@
           var inputs = row.querySelectorAll("input, select");
           var name = inputs[0].value.trim(), phone = inputs[1].value.trim();
           if (!name && !phone) return;
-          list.push({ name: name, phone: phone, tier: Number(inputs[2].value) });
+          list.push({ name: name, phone: f.phone(phone) || phone, tier: Number(inputs[2].value) });
         });
         if (!list.length) { error.textContent = MA.t("setup.people.none"); return; }
         save("people", { people: list }, submit, error);
@@ -345,7 +413,13 @@
         startBtn.disabled = true;
         error.textContent = "";
         ctx.api.startMaya().then(function (auth) { stopPolling(); opts.onStarted(auth); },
-          function (err) { startBtn.disabled = false; error.textContent = errText(err); });
+          function (err) {
+            startBtn.disabled = false;
+            error.textContent = errText(err);
+            if (err && err.uncertain) ctx.api.getAuth().then(function (auth) {
+              if (!st.left && auth.signedIn && auth.account.state === "ready") opts.onStarted(auth);
+            }, function () { /* the line above still holds */ });
+          });
       } } }, MA.t("setup.test.start"));
       return [
         h("p", null, MA.t("setup.test.intro")),
@@ -372,34 +446,40 @@
     }
 
     function draw(focus) {
+      d.keepFocus(holder, redraw, function () { return holder.querySelector("#setup-step-title"); });
+      if (focus) holder.querySelector("#setup-step-title").focus();
+    }
+    function redraw() {
       var s = st.setup;
+      var pairing = st.current === "whatsapp" && s.whatsapp.pairing;
+      follow(s);
+      say(pairing && pairing.state === "code" && pairing.code ? MA.t("setup.wa.codeSay", { code: pairing.code.split("").join(" ") }) : "");
       d.clear(holder);
       var closed = s.steps.filter(function (x) { return isClosed(x.state); }).length;
       var title = h("h2", { id: "setup-step-title", tabindex: "-1" }, MA.t("setup.step." + st.current));
       d.append(holder, [
         h("h1", null, MA.t("setup.title")),
-        h("p", { class: "muted" }, MA.t("setup.intro")),
+        h("p", { class: "muted" }, MA.t(startsItself(s) ? "setup.introAuto" : "setup.intro")),
         h("div", { class: "setup-layout" },
           h("nav", { class: "setup-steps", "aria-label": MA.t("setup.stepsLabel") },
             h("p", { class: "small muted" }, MA.t("setup.progress", { done: String(closed), total: String(s.steps.length) })),
             h("ol", null, s.steps.map(function (x) {
               var here = x.id === st.current;
               return h("li", { class: "st-" + x.state + (here ? " here" : "") },
-                h("button", { type: "button", class: "step-link", "aria-current": here ? "step" : null, on: { click: function () { go(x.id); } } },
+                h("button", { type: "button", class: "step-link", id: "step-" + x.id, "aria-current": here ? "step" : null, on: { click: function () { go(x.id); } } },
                   h("span", { class: "step-name" }, MA.t("setup.step." + x.id)),
                   h("span", { class: "step-state" }, MA.t("setup.state." + x.state) + (x.optional && x.state === "todo" ? " \u00B7 " + MA.t("setup.optional") : ""))));
             }))),
           h("section", { class: "card setup-step", "aria-labelledby": "setup-step-title" }, title,
             notBuilt(s, st.current) ? notBuiltStep() : STEP[st.current](s)))
       ]);
-      if (focus) title.focus();
     }
 
     return ctx.api.getSetup().then(function (s) {
       st.setup = s;
       st.current = firstOpen(s, 0);
-      draw(false);
-      return holder;
+      if (!st.left) draw(false);
+      return h("div", null, holder, live);
     });
   };
 })(typeof window !== "undefined" ? window : globalThis);
