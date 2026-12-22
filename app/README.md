@@ -23,15 +23,29 @@ range, e-mail addresses `example.com`), and a yellow banner on every screen says
 - `js/core/` text-direction helpers (`dom.js`: user text is only ever inserted as text), dates in the owner's time
   zone, and the English catalogue (`strings.js`; every string the panel shows).
 - `js/api/` the data layer. `contract.js` lists the methods; `mock.js` is the made-up backend; `http.js` talks to
-  `mayassist-server`. `index.html` picks one with `<meta name="mayassist-api" content="mock">`: set it to `http`
-  when the control plane serves the panel. `API.md` is what the panel expects from the server.
+  the real server; `index.js` picks one (below). `API.md` is what the panel expects from the server.
 - `js/views/` one file per screen. `js/app.js` the header, Pause, navigation and routes (`#/people/p2`), and
   which of the three modes the page is in: sign-in, setup or panel.
 
+## Made-up data or the real server
+
+`index.html` says which backend to use: `<meta name="mayassist-api" content="mock">` as committed here.
+
+- **For the real server**, the step that copies `app/` into the server's files must change that `mock` to `http`
+  and fail if it didn't find the line, for example:
+
+      sed -i 's|<meta name="mayassist-api" content="mock">|<meta name="mayassist-api" content="http">|' index.html
+      grep -q '<meta name="mayassist-api" content="http">' index.html
+
+- **Made-up data can't run there by accident.** It runs only from a file or on `localhost`. Anywhere else, and when
+  the line is missing or misspelt, the panel shows "The panel isn't connected" and starts nothing.
+- **A hosted preview** of the made-up data has to say so in its own copy of the page, beside the line above:
+  `<meta name="mock-preview" content="allow">`. Never commit that line here.
+
 ## Sign-in
 
-The panel never sees a Google token. "Continue with Google" is a full-page trip to the control plane, which runs
-the OAuth code flow (PKCE, state, nonce) and sets an HttpOnly session cookie; the panel only asks
+The panel never sees a Google token. "Continue with Google" is a full-page trip to the server, which talks to
+Google and sets an HttpOnly session cookie that lasts 12 hours; the panel only asks
 `GET /api/v1/session` who is signed in. Any call that answers `signed_out` brings back the sign-in screen
 (`MA.api.guard`). Sign-in asks Google for name and e-mail only; the calendar is a separate, later step.
 
@@ -55,17 +69,24 @@ MA.addPage({
 
 ## Not served by GitHub Pages
 
-`_config.yml` keeps `app/` out of the mayassist.ai build: the design puts the panel on its own address
-(proposed: `app.mayassist.ai`), served by the control plane.
+`_config.yml` keeps `app/` out of the mayassist.ai build: the panel will have its own address, served by the server.
+That address isn't decided or live yet, so no public page links to it (the root `README.md` says how to put the links
+back).
 
 ## Against the real server
 
-`tests/server-shape.test.js` runs the panel with its real client against a fake server that answers like
-mayassist-server's control plane as built today: session, status, connections, reports and support access work,
-and everything else answers "not built yet", which the panel shows calmly instead of as an error. If Pause isn't
-built yet, the panel says so and gives the support address to contact instead. That address
-(`MA.support` in `js/core/strings.js`) is team@mayassist.ai, confirmed by Ori; set `confirmed: false` if it
-changes, and the panel marks the new one as unconfirmed.
+The server is built for sign-in, status, connections, reports, support access, skills and updates, and setup's phone
+and WhatsApp steps. The rest answers "not built yet" (the table in `API.md`), which the panel shows calmly instead of
+as an error. Two of those matter most:
+
+- **Pause.** The panel says it can't stop Maya yet and gives the support address to contact instead. That address
+  is `MA.support` in `js/core/strings.js`; set `confirmed: false` if it changes, and the panel marks the new one as
+  unconfirmed.
+- **Start.** Maya starts by herself once WhatsApp is linked. Setup says so before the owner asks for a linking code,
+  and opens the panel when she is running.
+
+`tests/server-shape.test.js` runs the panel with its real client against a fake server in those shapes.
+`tests/panel-faults.test.js` does the same when answers are late, lost, broken, refused or out of order.
 
 ## Checks
 

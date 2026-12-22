@@ -1,6 +1,6 @@
 // A small local preview server: `npm run serve`, then open http://127.0.0.1:8080/ and /app/.
 // Public pages are served like GitHub Pages ("/privacy" -> privacy.html). The panel (app/) is served with
-// the Content-Security-Policy the control plane is asked to send (app/API.md), so you see it under that policy.
+// the Content-Security-Policy the server is asked to send (app/API.md), so you see it under that policy.
 // It listens on this computer only. No dependencies.
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
