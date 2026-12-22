@@ -60,7 +60,7 @@ async function open(routes, opts) {
       };
       // Setup looks again every 3 seconds; here every 30 ms.
       const real = w.setTimeout.bind(w);
-      w.setTimeout = (f, ms) => real(f, ms === 3000 ? 30 : ms);
+      w.setTimeout = (f, ms) => real(f, ms === 3000 || ms === 30000 ? 30 : ms);
     }
   });
   const w = dom.window, doc = w.document;

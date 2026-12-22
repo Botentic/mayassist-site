@@ -296,15 +296,15 @@
       });
     }
     /** Look again in a few seconds, and keep looking when one look fails. look() resolves to true when it is done. */
-    function watch(look) {
+    function watch(look, ms) {
       stopPolling();
       if (st.left) return;
       var mine = st.watch;
-      function again(done) { if (!done && mine === st.watch && !st.left) watch(look); }
+      function again(done) { if (!done && mine === st.watch && !st.left) watch(look, ms); }
       st.timer = setTimeout(function () {
         st.timer = null;
         look(function () { return mine === st.watch && !st.left; }).then(again, function () { again(false); });
-      }, preview ? 1000 : 3000);
+      }, preview ? 1000 : ms || 3000);
     }
     function watchPairing() {
       watch(function (current) {
@@ -329,7 +329,7 @@
           opts.onStarted(auth);
           return true;
         });
-      });
+      }, isLinked(st.setup) ? 3000 : 30000); // not linked as far as this page knows: a slow look is enough
     }
     /** What this screen waits for, if anything. */
     function follow(s) {
