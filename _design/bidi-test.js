@@ -1,9 +1,9 @@
-// Text direction test page (design draft, SITE_DESIGN.md §6 rule 4).
+// Text direction test page (design draft, SITE_DESIGN.md \u00A76 rule 4).
 // Names keep what was typed, but direction-control characters are removed for display,
 // and the page says so. User text is always inserted with textContent, never as HTML.
 
 // U+202A-U+202E (embeddings and overrides), U+2066-U+2069 (isolates), U+200E/U+200F (marks).
-const BIDI_CONTROLS = /[‪-‮⁦-⁩‎‏]/g;
+const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069\u200E\u200F]/g;
 
 function displayName(typed) {
   const shown = typed.replace(BIDI_CONTROLS, "");
@@ -11,7 +11,7 @@ function displayName(typed) {
 }
 
 // A made-up name with a right-to-left override before "gnp.exe".
-const typed = "Eve‮gnp.exe";
+const typed = "Eve\u202Egnp.exe";
 
 document.getElementById("raw-name").textContent = typed;
 const { shown, hadControls } = displayName(typed);
