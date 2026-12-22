@@ -7,10 +7,6 @@
   var MA = root.MA, d = MA.dom, h = d.h, f = MA.format, ui = MA.views.ui;
   var PILL = { on: "running", available: "paused", requested: "applying", coming: "unreachable" };
 
-  function errText(err) {
-    return MA.strings["error." + (err && err.code)] ? MA.t("error." + err.code) : MA.t("error.generic");
-  }
-
   function skillCard(ctx, k) {
     var error = h("p", { class: "form-error", role: "alert" });
     var card = h("li", { class: "card skill" });
@@ -20,7 +16,14 @@
       if (skill.state === "available") {
         ask = h("button", { class: "button", type: "button", on: { click: function () {
           ask.disabled = true;
-          ctx.api.requestSkill(skill.id).then(draw, function (err) { ask.disabled = false; error.textContent = errText(err); });
+          error.textContent = "";
+          ctx.api.requestSkill(skill.id).then(draw, function (err) {
+            ask.disabled = false;
+            error.textContent = ui.errText(err);
+            if (err && err.uncertain) ctx.api.listSkills().then(function (list) {
+              list.forEach(function (now) { if (now.id === skill.id && now.state !== skill.state) { error.textContent = ""; draw(now); } });
+            }, function () { /* the line above still holds */ });
+          });
         } } }, MA.t("skills.ask"));
       }
       d.append(card, [

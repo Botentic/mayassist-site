@@ -37,6 +37,8 @@
         h("label", { for: id }, h("strong", null, MA.t(labelKey)), " ", h("span", { class: "muted" }, MA.t(helpKey))));
     }
     var error = h("p", { class: "form-error", role: "alert" });
+    var submit = h("button", { class: "button primary", type: "submit" }, MA.t("report.send"));
+    var sending = false;
     var form = h("form", { class: "card edit-form", novalidate: true },
       h("fieldset", null, h("legend", null, MA.t("report.how")),
         radio("urgent", "report.severity.urgent", "report.urgentHelp"),
@@ -45,17 +47,22 @@
       h("div", { class: "field" }, h("label", { for: "r-text" }, MA.t("report.what")), text),
       activityId ? h("p", { class: "muted small" }, MA.tp("report.about", { ref: d.ltr(activityId, "code") })) : null,
       error,
-      h("div", { class: "actions" }, h("button", { class: "button primary", type: "submit" }, MA.t("report.send")),
+      h("div", { class: "actions" }, submit,
         h("a", { class: "button", href: "#/reports" }, MA.t("action.cancel"))));
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      error.textContent = "";
+      if (sending) return;
+      d.clear(error);
       var severity = form.elements.severity.value;
       if (!text.value.trim()) { error.textContent = MA.t("refusal.value_empty"); text.focus(); return; }
+      sending = submit.disabled = true;
       ctx.api.createReport({ severity: severity, text: text.value, activityId: activityId || null }).then(function () {
         ctx.navigate("#/reports");
       }, function (err) {
-        error.textContent = MA.strings["error." + err.code] ? MA.t("error." + err.code) : MA.t("error.generic");
+        sending = submit.disabled = false;
+        ui.refocus(submit);
+        if (err && err.uncertain) d.append(error, MA.tp("report.uncertain", { reports: h("a", { href: "#/reports" }, MA.t("nav.reports")) }));
+        else error.textContent = ui.errText(err);
       });
     });
     return Promise.resolve([

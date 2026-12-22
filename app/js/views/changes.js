@@ -31,8 +31,8 @@
     });
   };
 
-  function actionBar(ctx, p, rerender) {
-    var error = h("p", { class: "form-error", role: "alert" });
+  function actionBar(ctx, p, rerender, problem) {
+    var error = h("p", { class: "form-error", role: "alert" }, problem || null);
     function run(promise) {
       Array.prototype.forEach.call(bar.querySelectorAll("button"), function (b) { b.disabled = true; });
       promise.then(function (next) {
@@ -41,7 +41,8 @@
         else rerender();
       }, function (err) {
         Array.prototype.forEach.call(bar.querySelectorAll("button"), function (b) { b.disabled = false; });
-        error.textContent = MA.strings["error." + err.code] ? MA.t("error." + err.code) : MA.t("error.generic");
+        error.textContent = ui.errText(err);
+        if (err && err.uncertain) { ctx.refreshStatus(); rerender(ui.errText(err)); }
       });
     }
     var bar = h("div", { class: "actions" });
@@ -86,21 +87,21 @@
     var tz = ctx.tz;
     return ctx.api.getProposal(params.id).then(function (p) {
       var holder = h("div");
-      function rerender() {
+      function rerender(problem) {
         ctx.api.getProposal(p.id).then(function (next) {
           if (!holder.isConnected) return;
           p = next;
           d.clear(holder);
-          d.append(holder, body());
-        });
+          d.append(holder, body(problem));
+        }, function () { /* keep what is shown; the next look may get through */ });
       }
-      function body() {
+      function body(problem) {
         return [
           h("h1", null, MA.t("proposal.title", { n: ui.proposalNumber(p) }), " ", ui.proposalStatus(p)),
           h("p", { class: "muted" }, MA.tp("proposal.byline", { author: ui.authorLabel(p.author), time: d.ltr(f.dateTime(p.createdAt, tz)) })),
           p.reason ? ui.section(MA.t("proposal.why"), d.userText(p.reason)) : null,
           ui.section(MA.t("proposal.what"), [ui.changeList(p.changes), ui.changeDetails(p.changes)]),
-          ui.section(MA.t("proposal.state"), [statusBlock(ctx, p), actionBar(ctx, p, rerender)])
+          ui.section(MA.t("proposal.state"), [statusBlock(ctx, p), actionBar(ctx, p, rerender, problem)])
         ];
       }
       d.append(holder, body());

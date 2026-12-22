@@ -82,7 +82,8 @@
         ctx.navigate("#/changes/" + encodeURIComponent(p.id));
       }, function (err) {
         submit.disabled = false;
-        formError.textContent = MA.strings["error." + err.code] ? MA.t("error." + err.code) : MA.t("error.generic");
+        d.clear(formError);
+        d.append(formError, [ui.errText(err), err && err.uncertain ? [" ", h("a", { href: "#/changes" }, MA.t("nav.changes"))] : null]);
       });
     });
     return form;
