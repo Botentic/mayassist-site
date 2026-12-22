@@ -74,7 +74,9 @@
 
   function start() {
     var mode = "";
-    var api = MA.api.guard(MA.api.choose(doc), function () {
+    var backend = MA.api.choose(doc);
+    if (!backend) { refuseToStart(); return; }
+    var api = MA.api.guard(backend, function () {
       // A lapsed session: go back to the sign-in screen, once.
       if (mode !== "signin") applyAuth({ signedIn: false, providers: MA.api.PROVIDERS.slice() }, { lapsed: true });
     });
@@ -92,12 +94,15 @@
       navigate: function (hash) { if (root.location.hash === hash) render(true); else root.location.hash = hash; },
       refreshStatus: refreshStatus,
       pauseMaya: function () { doPause(); },
-      onLeave: function (fn) { leaveFns.push(fn); }
+      onLeave: function (fn) { leaveFns.push(fn); },
+      onReturn: function (fn) { returnFns.push(fn); }, // the browser's Back brought this page out of its cache
+      showAlert: function (parts) { showAlert(parts); }
     };
-    var leaveFns = [];
+    var leaveFns = [], returnFns = [];
     var renderToken = 0;
     var confirmingResume = false;
-    var lastHeaderKey = "";
+    var drawn = {};       // what each part of the header shows now, so a poll redraws only what changed
+    var headerAlert = null; // { parts, state }: stays until Maya's state changes, a new try, or another screen
 
     // ---- Header: Maya's state, WhatsApp's state, Pause ----
 
@@ -132,44 +137,71 @@
       return null;
     }
 
+    /** Redraw one part of the header when its key changed, keeping the keyboard's place. */
+    function drawPart(name, key, el, draw) {
+      if (drawn[name] === key) return;
+      drawn[name] = key;
+      d.keepFocus(el, function () { d.clear(el); draw(); }, function () {
+        var b = doc.getElementById("pause-maya");
+        return b && !b.disabled ? b : els.main;
+      });
+    }
+
     function renderHeader() {
       var s = ctx.status;
       if (!s || mode !== "panel") return;
-      if (s.maya.state !== "paused") confirmingResume = false;
-      var key = [s.maya.state, s.maya.since, s.whatsapp.state, s.lastHeardAt && s.maya.state === "unreachable" ? s.lastHeardAt : "", confirmingResume, s.maya.reason && s.maya.reason.code].join("|");
-      if (key === lastHeaderKey) return;
-      lastHeaderKey = key;
-
-      d.clear(els.states);
-      els.states.appendChild(ui.pill(s.maya.state, mayaLabel(s)));
-      els.states.appendChild(ui.pill(s.whatsapp.state === "linked" ? "running" : s.whatsapp.state === "down" ? "held" : "unreachable",
-        MA.t("wa.pill", { state: MA.t("wa." + s.whatsapp.state) })));
-
-      d.clear(els.pauseArea);
       var m = s.maya.state;
-      if (confirmingResume && m === "paused") {
-        var yes = h("button", { class: "button primary", type: "button", on: { click: doResume } }, MA.t("pause.resumeYes"));
-        els.pauseArea.appendChild(h("span", { class: "confirm", role: "group", "aria-label": MA.t("pause.resumeAsk") },
-          h("span", null, MA.t("pause.resumeAsk")), " ", yes, " ",
-          h("button", { class: "button", type: "button", on: { click: function () { confirmingResume = false; renderHeader(); focusPause(); } } }, MA.t("action.cancel"))));
-        yes.focus();
-      } else {
+      if (m !== "paused") confirmingResume = false;
+      if (headerAlert && headerAlert.state && headerAlert.state !== m && m !== "unreachable") headerAlert = null;
+
+      drawPart("states", [m, s.maya.since, s.whatsapp.state, ctx.tz].join("|"), els.states, function () {
+        els.states.appendChild(ui.pill(m, mayaLabel(s)));
+        els.states.appendChild(ui.pill(s.whatsapp.state === "linked" ? "running" : s.whatsapp.state === "down" ? "held" : "unreachable",
+          MA.t("wa.pill", { state: MA.t("wa." + s.whatsapp.state) })));
+      });
+
+      drawPart("pause", [m, confirmingResume].join("|"), els.pauseArea, function () {
+        if (confirmingResume) {
+          els.pauseArea.appendChild(h("span", { class: "confirm", role: "group", "aria-label": MA.t("pause.resumeAsk") },
+            h("span", null, MA.t("pause.resumeAsk")), " ",
+            h("button", { class: "button primary", type: "button", id: "resume-yes", on: { click: doResume } }, MA.t("pause.resumeYes")), " ",
+            h("button", { class: "button", type: "button", id: "resume-no", on: { click: function () { confirmingResume = false; renderHeader(); focusPause(); } } }, MA.t("action.cancel"))));
+          return;
+        }
         var paused = m === "paused";
         var canAct = m === "running" || m === "paused" || m === "applying";
+        // The label says what a press does ("Pause Maya", "Resume Maya"), so there is no aria-pressed as well.
         els.pauseArea.appendChild(h("button", {
-          class: "button pause", type: "button", id: "pause-maya",
-          "aria-pressed": paused ? "true" : "false",
+          class: "button pause" + (paused ? " is-paused" : ""), type: "button", id: "pause-maya",
           "aria-keyshortcuts": "Alt+Shift+P",
-          title: canAct ? MA.t("pause.shortcut") : MA.t("pause.cantNow"),
+          title: MA.t(canAct ? "pause.shortcut" : m === "restarting" ? "pause.cantRestarting" : "pause.cantNow"),
           disabled: !canAct,
           on: { click: function () { if (paused) askResume(); else doPause(); } }
         }, paused ? MA.t("pause.resume") : MA.t("pause.pause")));
-      }
+      });
 
-      var note = headerNote(s);
-      d.clear(els.headerNote);
-      els.headerNote.hidden = !note;
-      if (note) d.append(els.headerNote, note);
+      renderNote(headerNote(s), [m, m === "unreachable" ? s.lastHeardAt : "", s.maya.reason && s.maya.reason.code].join("|"));
+    }
+
+    /** The line under the header: what Maya's state means, then anything that just went wrong. */
+    function renderNote(note, key) {
+      drawPart("note", key + "|" + (headerAlert ? headerAlert.n : ""), els.headerNote, function () {
+        els.headerNote.hidden = !note && !headerAlert;
+        if (note) d.append(els.headerNote, h("div", null, note));
+        if (headerAlert) els.headerNote.appendChild(h("div", { role: "alert" }, headerAlert.parts));
+      });
+    }
+
+    var alerts = 0;
+    /** whileState: Maya's state the line is about; it goes when that state does. */
+    function showAlert(parts, whileState) {
+      headerAlert = { parts: parts, state: whileState || "", n: ++alerts };
+      if (mode === "panel" && ctx.status) renderHeader(); else renderNote(null, mode);
+    }
+    function clearAlert() {
+      if (!headerAlert) return;
+      headerAlert = null;
+      if (mode === "panel" && ctx.status) renderHeader(); else renderNote(null, mode);
     }
 
     function focusPause() {
@@ -177,23 +209,41 @@
       if (b) b.focus();
     }
 
-    function doPause() {
-      if (!ctx.status) return;
-      // Pause is instant and asks nothing (SITE_DESIGN.md \u00A75.2).
-      api.pause().then(function (s) { setStatus(s); focusPause(); }, showHeaderError);
+    // Answers can arrive out of order. Every status question takes a number when it is sent; an answer older than
+    // what is shown is dropped, and so is any poll that was already on its way when a Pause or Resume finished.
+    var asked = 0, shown = 0;
+    var writing = null; // the Pause or Resume whose answer we are waiting for
+
+    function ask() { asked += 1; return asked; }
+    function isStale(n) { return n < shown || writing !== null; }
+
+    function writeState(name, call) {
+      if (!ctx.status || (writing && writing.name === name)) return;
+      var mine = writing = { name: name };
+      clearAlert();
+      call().then(function (s) {
+        if (writing !== mine) return; // a newer press decides
+        writing = null;
+        confirmingResume = false;
+        shown = ask();
+        setStatus(s);
+      }, function (err) {
+        if (writing !== mine) return;
+        writing = null;
+        shown = ask();
+        if (err && err.code === "signed_out") return;
+        showStateError(err, name);
+        if (err && err.uncertain) refreshStatus();
+      });
     }
-    function askResume() { confirmingResume = true; lastHeaderKey = ""; renderHeader(); }
-    function doResume() {
-      api.resume().then(function (s) { confirmingResume = false; setStatus(s); focusPause(); }, showHeaderError);
-    }
-    function showHeaderError(err) {
-      els.headerNote.hidden = false;
-      d.clear(els.headerNote);
-      // Pause is the owner's brake: if the server can't do it yet, say how else to stop Maya.
-      var key = err.code === "not_built" ? "pause.notBuilt" : MA.strings["error." + err.code] ? "error." + err.code : "error.generic";
-      els.headerNote.appendChild(h("span", { role: "alert" },
-        key === "pause.notBuilt" ? MA.tp(key, { email: ui.supportEmail() }) : MA.t(key)));
-      lastHeaderKey = "";
+    // Pause is instant and asks nothing (SITE_DESIGN.md \u00A75.2).
+    function doPause() { writeState("pause", api.pause); }
+    function doResume() { writeState("resume", api.resume); }
+    function askResume() { confirmingResume = true; renderHeader(); doc.getElementById("resume-yes").focus(); }
+    function showStateError(err, name) {
+      // Pause is the owner's brake: if it can't be done, or can't be confirmed, say how else to stop Maya.
+      var key = err.code === "not_built" ? "pause.notBuilt" : err.uncertain && name === "pause" ? "pause.uncertain" : "";
+      showAlert(key ? MA.tp(key, { email: ui.supportEmail() }) : ui.errText(err), ctx.status.maya.state);
     }
 
     function setStatus(s) {
@@ -206,12 +256,17 @@
 
     function refreshStatus() {
       if (mode !== "panel") return Promise.resolve();
-      return api.getStatus().then(setStatus, function (err) {
-        if (err && err.code === "signed_out") return;
-        // The panel itself can't reach the control plane: keep the last state and say so.
-        if (ctx.status) {
+      var n = ask();
+      return api.getStatus().then(function (s) {
+        if (isStale(n) || mode !== "panel") return;
+        shown = n;
+        setStatus(s);
+      }, function (err) {
+        if ((err && err.code === "signed_out") || isStale(n) || mode !== "panel") return;
+        shown = n;
+        // The panel itself can't reach the server: keep the last state and say so.
+        if (ctx.status && ctx.status.maya.state !== "unreachable") {
           ctx.status = Object.assign({}, ctx.status, { maya: { state: "unreachable" }, lastKnown: { state: ctx.status.maya.state }, lastHeardAt: ctx.status.readAt });
-          lastHeaderKey = "";
           renderHeader();
         }
       });
@@ -254,6 +309,7 @@
     function leave() {
       leaveFns.forEach(function (fn) { try { fn(); } catch (e) { /* keep going */ } });
       leaveFns = [];
+      returnFns = [];
     }
 
     function render(focus) {
@@ -278,7 +334,7 @@
         setTitle();
         els.main.setAttribute("data-rendered", String(token)); // lets tests (and you, in dev tools) see a screen finished
         if (focus) els.main.focus();
-      }, function (err) {
+      }).then(null, function (err) {
         if (token !== renderToken) return;
         d.clear(els.main);
         d.append(els.main, [h("h1", null, MA.t("error.title")), ui.errorCard(err, function () { render(true); })]);
@@ -335,11 +391,16 @@
       doc.body.setAttribute("data-mode", next);
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       leave();
-      lastHeaderKey = "";
+      drawn = {};
+      headerAlert = null;
       confirmingResume = false;
+      writing = null;
+      shown = ask(); // answers still on their way belong to the screen before
+      ctx.status = null;
       d.clear(els.states);
       d.clear(els.pauseArea);
       d.clear(els.nav);
+      d.clear(els.headerNote);
       els.headerNote.hidden = true;
     }
 
@@ -372,16 +433,18 @@
       if (auth.account && auth.account.state === "setup") {
         setMode("setup");
         renderAccount();
+        showOutcome(opts.outcome);
         showScreen(h("p", { class: "loading", role: "status" }, MA.t("loading")), false);
-        V.setup(ctx, { onStarted: function (next) { applyAuth(next, { focus: true, started: true }); } }).then(function (content) {
-          if (mode === "setup") showScreen(content, opts.focus);
-        }, showFatal);
+        V.setup(ctx, { onStarted: function (next) { applyAuth(next, next.signedIn ? { focus: true, started: true } : { lapsed: true }); } }).then(function (content) {
+          if (mode === "setup" && ctx.auth === auth) showScreen(content, opts.focus);
+        }).then(null, showFatal);
         return;
       }
       setMode("panel");
       renderAccount();
+      showOutcome(opts.outcome);
       Promise.all([api.getSession(), api.getStatus()]).then(function (r) {
-        if (mode !== "panel") return;
+        if (mode !== "panel" || ctx.auth !== auth) return;
         ctx.session = r[0];
         ctx.tz = r[0].timeZone || "UTC";
         setStatus(r[1]);
@@ -389,13 +452,19 @@
           hashListening = true;
           root.addEventListener("hashchange", function () {
             // Only "#/..." is a route; skip links and other anchors leave the screen as it is.
-            if (/^#\//.test(root.location.hash) || !root.location.hash) render(true);
+            if (/^#\//.test(root.location.hash) || !root.location.hash) { if (headerAlert && !headerAlert.state) clearAlert(); render(true); }
           });
         }
         if (opts.started && root.location.hash !== "#/home") root.location.hash = "#/home"; // the hashchange renders it
         else render(Boolean(opts.focus));
+        if (pollTimer) clearInterval(pollTimer);
         pollTimer = setInterval(refreshStatus, api.kind === "mock" ? 3000 : 15000);
-      }, showFatal);
+      }).then(null, showFatal);
+    }
+
+    /** A trip to Google that didn't end in "ok" while the owner is still signed in, such as a cancelled re-check. */
+    function showOutcome(outcome) {
+      if (outcome && outcome !== "ok") showAlert(V.outcomeText(outcome));
     }
 
     function showFatal(err) {
@@ -406,6 +475,9 @@
     // ---- Start ----
 
     renderPreview();
+    root.addEventListener("pageshow", function (e) {
+      if (e.persisted) returnFns.slice().forEach(function (fn) { fn(); });
+    });
     // Back from Google: the server sends the browser to /?signin=<outcome>. Read it once, then take it off the
     // address so a reload doesn't show it again.
     // With returnTo the server lands on <returnTo>?signin=<outcome>; returnTo is a hash route such as /#/support,
@@ -421,9 +493,20 @@
         root.history.replaceState(null, "", loc.pathname + (inSearch ? strip(loc.search) : loc.search || "") + (inHash ? strip(loc.hash) : loc.hash || ""));
       } catch (e) { /* keep going */ }
     }
-    api.getAuth().then(function (auth) { applyAuth(auth, { outcome: outcome, focus: !!outcome }); }, showFatal);
+    api.getAuth().then(function (auth) { applyAuth(auth, { outcome: outcome, focus: !!outcome }); }).then(null, showFatal);
 
     MA.app = { ctx: ctx, render: render, refreshStatus: refreshStatus, applyAuth: applyAuth };
+  }
+
+  /** No usable backend (api/index.js says when): one plain page, and nothing that looks like Maya's state. */
+  function refuseToStart() {
+    doc.body.setAttribute("data-mode", "stopped");
+    var main = doc.getElementById("main");
+    d.clear(main);
+    d.append(main, [h("h1", null, MA.t("stopped.title")), h("p", { role: "alert" }, MA.t("stopped.text")),
+      h("p", null, MA.tp("support.contact", { email: ui.supportEmail() }))]);
+    doc.title = MA.t("stopped.title") + " \u00B7 " + MA.t("app.title");
+    main.setAttribute("data-rendered", "stopped");
   }
 
   MA.parseHash = parseHash;

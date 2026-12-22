@@ -98,7 +98,8 @@ test("names are isolated in <bdi>, phone numbers are left-to-right, and hidden c
 test("Pause is one click; Resume asks once, in the page", async () => {
   const p = await openPanel();
   p.doc.getElementById("pause-maya").click();
-  await waitFor(p.w, () => p.doc.getElementById("pause-maya") && p.doc.getElementById("pause-maya").getAttribute("aria-pressed") === "true");
+  await waitFor(p.w, () => p.doc.getElementById("pause-maya").textContent === "Resume Maya");
+  assert.equal(p.doc.getElementById("pause-maya").getAttribute("aria-pressed"), null, "the label already says it");
   assert.match(p.doc.getElementById("states").textContent, /Paused/);
   p.doc.getElementById("pause-maya").click();
   const yes = await waitFor(p.w, () => [...p.doc.querySelectorAll("#pause-area button")].find((b) => b.textContent === "Resume"));
@@ -227,6 +228,8 @@ test("a new owner goes through every setup step, starts Maya and lands on Home",
   main.querySelector("#wa-ack").click();
   primary().click();
   await waitFor(p.w, () => /FAKE-1234/.test(main.textContent));
+  assert.match(main.querySelector(".visually-hidden").textContent, /F A K E - 1 2 3 4/, "the code is said to a screen reader");
+  assert.equal(p.doc.activeElement.id, "setup-step-title", "the keyboard's place is kept");
   assert.equal(main.querySelector(".pair-code bdi").getAttribute("dir"), "ltr");
   await waitFor(p.w, () => /linked to WhatsApp/.test(main.textContent), 4000);
   primary().click();
