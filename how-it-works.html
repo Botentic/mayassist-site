@@ -30,7 +30,6 @@
     <nav class="site-nav" aria-label="Site">
       <a href="/how-it-works" aria-current="page">How it works</a>
       <a href="/safety">Safety and privacy</a>
-      <a class="signin" href="https://app.mayassist.ai/">Owner sign-in</a>
     </nav>
   </div>
 </header>
@@ -40,46 +39,48 @@
 
   <h2>An example</h2>
   <p class="example-label">A made-up example. The people, times and messages are not real.</p>
-  <p>Alex has set Maya up. Alex wants to meet Sam and Dana for coffee this week.</p>
+  <p>Maya works for Alex. Sam wants to meet Alex for coffee this week, and writes to Maya.</p>
 
   <div class="chats">
-    <section class="chat" aria-label="Alex's chat with Maya">
-      <h3>Alex and Maya</h3>
-      <p class="msg them"><span class="who">Alex</span>Can you set up coffee with Sam and Dana this week?</p>
-      <p class="msg maya"><span class="who">Maya</span>Sure. I'll ask them both and come back to you with a time.</p>
-    </section>
-
     <section class="chat" aria-label="Sam's chat with Maya">
       <h3>Sam and Maya</h3>
-      <p class="msg maya"><span class="who">Maya</span>Hi Sam, I'm Maya, an AI assistant working for Alex. Alex would like coffee with you this week. Would Thursday at 10:00 or Friday at 9:00 work?</p>
-      <p class="msg them"><span class="who">Sam</span>Thursday at 10 is good.</p>
-      <p class="msg maya"><span class="who">Maya</span>Thanks. To confirm: coffee with Alex and Dana, Thursday at 10:00. Shall I book it?</p>
-      <p class="msg them"><span class="who">Sam</span>Yes.</p>
+      <p class="msg them"><span class="who">Sam</span>Hi, can I meet Alex for coffee this week?</p>
+      <p class="msg maya"><span class="who">Maya</span>Hi Sam, I'm Maya, an AI assistant working for Alex. I'll ask Alex and come back to you with times.</p>
     </section>
 
-    <section class="chat" aria-label="Dana's chat with Maya">
-      <h3>Dana and Maya</h3>
-      <p class="msg maya"><span class="who">Maya</span>Hi Dana, I'm Maya, an AI assistant working for Alex. Alex would like coffee with you this week. Would Thursday at 10:00 work?</p>
-      <p class="msg them"><span class="who">Dana</span>Yes, Thursday works.</p>
-      <p class="msg maya"><span class="who">Maya</span>Great. To confirm: coffee with Alex and Sam, Thursday at 10:00. Shall I book it?</p>
-      <p class="msg them"><span class="who">Dana</span>Yes please.</p>
+    <section class="chat" aria-label="Alex's chat with Maya">
+      <h3>Alex and Maya</h3>
+      <p class="msg maya"><span class="who">Maya</span>Sam would like to have coffee with you this week. Which times should I offer?</p>
+      <p class="msg them"><span class="who">Alex</span>When am I free?</p>
+      <p class="msg maya"><span class="who">Maya</span>Thursday at 10:00 and Friday at 9:00 are free in your calendar.</p>
+      <p class="msg them"><span class="who">Alex</span>Offer both.</p>
+    </section>
+
+    <section class="chat" aria-label="Sam's chat with Maya, later">
+      <h3>Sam and Maya, later</h3>
+      <p class="msg maya"><span class="who">Maya</span>Alex can do Thursday at 10:00 or Friday at 9:00. Which suits you?</p>
+      <p class="msg them"><span class="who">Sam</span>Thursday at 10 is good.</p>
+      <p class="msg maya"><span class="who">Maya</span>Thanks. To confirm: coffee with Alex, Thursday at 10:00?</p>
+      <p class="msg them"><span class="who">Sam</span>Yes.</p>
     </section>
 
     <section class="chat" aria-label="Alex's chat with Maya, later">
       <h3>Alex and Maya, later</h3>
-      <p class="msg maya"><span class="who">Maya</span>Booked: coffee with Sam and Dana, Thursday at 10:00. It's in your calendar.</p>
+      <p class="msg maya"><span class="who">Maya</span>Sam confirmed coffee, Thursday at 10:00. Shall I book it?</p>
+      <p class="msg them"><span class="who">Alex</span>Yes.</p>
+      <p class="msg maya"><span class="who">Maya</span>Booked. It's in your calendar.</p>
     </section>
   </div>
 
-  <p>Sam never sees Dana's chat, and Dana never sees Sam's. Maya passes on only what the meeting needs.</p>
+  <p>Sam never sees Alex's chat with Maya. Maya passes on what the meeting needs.</p>
 
-  <h2>What Maya never does</h2>
+  <h2>What Maya doesn't do</h2>
   <ul class="never">
-    <li>She never pretends to be a person.</li>
-    <li>She never shows one person's conversation to another.</li>
-    <li>She never books anything before the details are confirmed.</li>
+    <li>She doesn't pretend to be a person: she is told never to claim it.</li>
+    <li>She doesn't show one person's conversation to the others she talks to.</li>
+    <li>She books nothing before the details are confirmed.</li>
     <li>She makes no payments and no financial commitments.</li>
-    <li>She gives no medical, legal or financial advice, and she is not an emergency service.</li>
+    <li>She is not meant for medical, legal or financial advice, and she is not an emergency service.</li>
   </ul>
 
   <p class="next-links"><a class="chevron" href="/safety">Safety and privacy</a></p>
