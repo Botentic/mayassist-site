@@ -21,7 +21,7 @@ h2 { font-size: 1.05rem; margin-block: var(--space-5) var(--space-2); }
 .brand { display: inline-flex; align-items: center; margin-inline-end: var(--space-2); }
 .brand img { display: block; block-size: 24px; inline-size: auto; }
 .states { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-inline-end: auto; }
-.pause-area .confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .header-note { padding-block: var(--space-2); padding-inline: var(--space-4); border-block-end: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: 0.95rem; }
 
 /* ---- Pills ---- */
@@ -40,7 +40,7 @@ h1 .pill { font-size: 0.85rem; font-weight: 400; letter-spacing: 0; }
 .button:disabled { opacity: 0.55; cursor: not-allowed; }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .button.pause { border-color: var(--danger); color: var(--danger); font-weight: 600; }
-.button.pause[aria-pressed="true"] { background: var(--danger); color: var(--accent-fg); }
+.button.pause.is-paused { background: var(--danger); color: var(--accent-fg); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block: var(--space-3); }
 
 /* ---- Layout: side navigation on wide screens ---- */
@@ -106,7 +106,7 @@ h1 .pill { font-size: 0.85rem; font-weight: 400; letter-spacing: 0; }
 /* ---- Forms ---- */
 .edit-form { display: grid; gap: var(--space-2); }
 .field label, fieldset legend { font-weight: 600; }
-.field input, .field textarea, .field select, .filters select { display: block; inline-size: 100%; max-inline-size: 28em; margin-block-start: var(--space-1); padding: var(--space-2); font: inherit; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--fg); }
+.field input, .field textarea, .field select, .filters select { display: block; inline-size: 100%; max-inline-size: 28em; margin-block-start: var(--space-1); padding: var(--space-2); font: inherit; border: 1px solid var(--field-line); border-radius: var(--radius); background: var(--surface); color: var(--fg); }
 .field textarea { max-inline-size: none; }
 .field input[aria-invalid="true"] { border-color: var(--danger); }
 .field p { margin-block: var(--space-1) 0; }
@@ -120,7 +120,7 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding:
 /* ---- Modes: signed out and setting up show no Maya state, no Pause and no navigation ---- */
 body[data-mode="signin"] .states, body[data-mode="signin"] .pause-area, body[data-mode="signin"] .panel-nav,
 body[data-mode="setup"] .states, body[data-mode="setup"] .pause-area, body[data-mode="setup"] .panel-nav { display: none; }
-body[data-mode="signin"] .skip-link[href="#pause-maya"], body[data-mode="setup"] .skip-link[href="#pause-maya"] { display: none; }
+body[data-mode="signin"] .skip-link[href="#pause-maya"], body[data-mode="setup"] .skip-link[href="#pause-maya"], body[data-mode="stopped"] .skip-link[href="#pause-maya"] { display: none; }
 body:not([data-mode="panel"]) .panel-only { display: none; }
 body[data-mode="signin"] .panel-main, body[data-mode="setup"] .panel-main { max-inline-size: 980px; margin-inline: auto; }
 body[data-mode="signin"], body[data-mode="setup"] { padding-block-end: 0; }

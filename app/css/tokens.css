@@ -11,6 +11,7 @@
   --muted: #5f5f66;
   --line: #e6e3dc;
   --surface: #ffffff;
+  --field-line: #8f8c85; /* borders of inputs: 3:1 against what is around them */
 
   /* Brand: the logo's stroke, left to right. For the mark and decoration, not for text:
    * the blue and cyan are too light for text on the page background. */
@@ -65,6 +66,7 @@
     --muted: #a2a2ab;
     --line: #2a2a2f;
     --surface: #1c1c20;
+    --field-line: #6e6e78;
     --accent: #a98bff;
     --accent-fg: #141416;
     --hero: #2a0f6e;

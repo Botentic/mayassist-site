@@ -9,6 +9,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LEGAL = ["privacy.html", "privacy-he.html", "terms.html"];
 const PUBLIC = ["index.html", "how-it-works.html", "safety.html"];
+// The owner panel has no public address yet, so no public page may link to one. When it is live, set this to true
+// and put the sign-in links back (README.md, "The owner panel's address").
+const PANEL_IS_LIVE = false;
 const problems = [];
 const notes = [];
 const fail = (msg) => problems.push(msg);
@@ -47,6 +50,36 @@ for (const f of PUBLIC) {
   for (const href of ["/privacy", "/privacy-he", "/terms", "mailto:team@mayassist.ai"]) {
     if (!s.includes(`href="${href}"`)) fail(`${f}: footer link ${href} missing`);
   }
+}
+
+// 3b. No link to the owner panel before it is live: its own host, any other host under mayassist.ai, or /app.
+function isPanelAddress(href) {
+  if (/^\/?app(\/|$)/.test(href)) return true;
+  if (!/^(https?:)?\/\//i.test(href)) return false;
+  return /\.mayassist\.ai$/.test(new URL(href, "https://mayassist.ai").hostname);
+}
+if (!PANEL_IS_LIVE) {
+  for (const f of [...PUBLIC, ...LEGAL]) {
+    for (const m of read(f).matchAll(/\bhref="([^"]+)"/g)) {
+      if (isPanelAddress(m[1])) fail(`${f}: links to the owner panel (${m[1]}), which isn't live (PANEL_IS_LIVE in tools/check.mjs)`);
+    }
+  }
+}
+
+// 3c. GitHub Pages publishes the public files and nothing else: every other tracked file is in _config.yml's
+// exclude list. Jekyll itself leaves out dotfiles and its own _config.yml.
+const ALWAYS_OUT = (f) => f.startsWith(".") || f === "_config.yml";
+const NOT_ASSETS = ["assets/brand/README.md", "assets/brand/mayassist-logo-source.png"];
+const isPublic = (f) => PUBLIC.includes(f) || LEGAL.includes(f) || f === "CNAME" || f === "manifest.webmanifest" ||
+  (f.startsWith("assets/") && !NOT_ASSETS.includes(f));
+const excluded = [...read("_config.yml").split(/^exclude:\s*$/m)[1].matchAll(/^  - (.+?)\s*$/gm)].map((m) => m[1]);
+const isExcluded = (f) => excluded.some((e) => (e.endsWith("/") ? f.startsWith(e) : f === e));
+let tracked = files;
+try { tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean); }
+catch { notes.push("no git here: checked the files on disk against _config.yml instead"); }
+for (const f of tracked) {
+  if (isPublic(f)) { if (isExcluded(f)) fail(`_config.yml leaves out ${f}, which the site needs`); }
+  else if (!ALWAYS_OUT(f) && !isExcluded(f)) fail(`_config.yml: ${f} would be published; add it to exclude`);
 }
 
 // 4. No outside requests: scripts, styles, images, frames, fonts and CSS imports come from this repo only.
@@ -137,6 +170,12 @@ for (const [mode, t] of [["light", light], ["dark", dark]]) {
     rows.push(`${mode.padEnd(5)} ${fg.padEnd(9)} on ${bg.padEnd(8)} ${r.toFixed(2)}:1`);
     if (r < 4.5) fail(`contrast ${mode}: --${fg} on --${bg} is ${r.toFixed(2)}:1, below 4.5:1`);
   }
+  // Borders of inputs: 3:1 (WCAG 1.4.11) against the input itself and against the page.
+  for (const bg of ["surface", "bg"]) {
+    const r = ratio(t["field-line"], t[bg]);
+    rows.push(`${mode.padEnd(5)} field-line on ${bg.padEnd(8)} ${r.toFixed(2)}:1`);
+    if (r < 3) fail(`contrast ${mode}: --field-line on --${bg} is ${r.toFixed(2)}:1, below 3:1`);
+  }
   const banner = ratio("#1d1d1f", t["needs-you"]);
   rows.push(`${mode.padEnd(5)} banner text on needs-you ${banner.toFixed(2)}:1`);
   if (banner < 4.5) fail(`contrast ${mode}: preview banner text is ${banner.toFixed(2)}:1`);
@@ -154,6 +193,8 @@ for (const name of ["mark.svg", "logo-horizontal.svg", "favicon.svg", "favicon-3
   const a = join(ROOT, "assets/brand", name), b = join(ROOT, "app/img", name);
   if (!existsSync(a) || !existsSync(b) || !readFileSync(a).equals(readFileSync(b))) fail(`app/img/${name} differs from assets/brand/${name} (run tools/logo/build.py)`);
 }
+
+if (!/\.field input,[^{]*\{[^}]*border: 1px solid var\(--field-line\)/.test(read("app/css/panel.css"))) fail("app/css/panel.css: input borders don't use --field-line");
 
 console.log("Contrast:\n  " + rows.join("\n  "));
 for (const n of notes) console.log("note: " + n);

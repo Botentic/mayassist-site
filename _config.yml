@@ -1,11 +1,14 @@
 # GitHub Pages (Jekyll) build settings for mayassist.ai.
-# The owner panel (app/) is served by the control plane at its own address, not by GitHub Pages,
-# so it and the developer files stay out of the published site.
-# Folders starting with "_" (like _design/) are left out by Jekyll anyway.
+# Everything that isn't a public page or one of its files stays out of the published site: the owner panel (app/),
+# the design, the tools and tests, and the developer notes. `npm run check` fails if a file is missing from this list.
 exclude:
+  - README.md
+  - _design/
   - app/
   - tools/
   - tests/
+  - assets/brand/README.md
+  - assets/brand/mayassist-logo-source.png
   - package.json
   - package-lock.json
   - node_modules/
