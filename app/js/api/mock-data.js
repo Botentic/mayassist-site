@@ -135,7 +135,7 @@
     var doneSetup = {
       steps: { about: "done", maya: "done", phone: "done", whatsapp: "done", google: "done", people: "done", test: "done" },
       phone: { mayaNumber: "+999 555 0100", ownerNumber: "+999 555 0199", kind: "spare_phone" },
-      whatsapp: { acknowledgedAt: ago(21 * dayMs), noticeVersion: "early-1", pairing: null },
+      whatsapp: { acknowledgedAt: ago(21 * dayMs), noticeVersion: "sample-1", pairing: null },
       test: { sentAt: ago(21 * dayMs) },
       started: true
     };
@@ -213,17 +213,10 @@
     };
   }
 
-  /* The WhatsApp notice, word for word as mayassist-server has it (src/maya_control/setup.py, NOTICE_TEXT,
-   * version "early-1", at 365e3fd). The real panel reads it from GET /setup; this copy is only for the preview.
-   * tests/unit.test.js pins its SHA-256 to the server's, so a drift shows up. */
+  /* The WhatsApp notice in the preview. The panel shows the server's text as it is; this only stands in for it. */
   var WA_NOTICE = {
-    version: "early-1",
-    text: "Maya links to WhatsApp through an unofficial client. WhatsApp's terms do not allow " +
-      "unofficial clients. WhatsApp can ban the number Maya uses, at any time and without " +
-      "warning, and a ban can be permanent. Use a side number dedicated to Maya, never your " +
-      "personal number, and expect that this dedicated number could be banned. Mayassist does " +
-      "not hide this link from WhatsApp and cannot undo a ban. This is early access: an " +
-      "official way to link will replace it when there is one."
+    version: "sample-1",
+    text: "Sample notice for the preview. The real text comes from the server."
   };
 
   MA.mockData = { build: build, WA_NOTICE: WA_NOTICE };

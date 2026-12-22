@@ -116,6 +116,24 @@
     return el;
   }
 
+  function holds(el, node) {
+    for (; node; node = node.parentNode) if (node === el) return true;
+    return false;
+  }
+
+  /** Redraw something inside el without losing the keyboard's place: focus goes back to the control with the
+   * same id, or to what fallback() gives when that control is gone. Focus elsewhere on the page is left alone. */
+  function keepFocus(el, redraw, fallback) {
+    var had = doc().activeElement;
+    var inside = Boolean(had) && had !== el && holds(el, had);
+    var id = inside ? had.id : "";
+    redraw();
+    if (!inside || (doc().activeElement === had && holds(el, had))) return;
+    var next = id ? doc().getElementById(id) : null;
+    if (!next || next.disabled) next = fallback();
+    if (next) next.focus();
+  }
+
   MA.dom = {
     BIDI_CONTROLS: BIDI_CONTROLS,
     cleanName: cleanName,
@@ -127,7 +145,8 @@
     ltr: ltr,
     userText: userText,
     clear: clear,
-    append: append
+    append: append,
+    keepFocus: keepFocus
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = MA.dom;

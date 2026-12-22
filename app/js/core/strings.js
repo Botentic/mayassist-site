@@ -4,9 +4,8 @@
 (function (root) {
   "use strict";
   var MA = root.MA = root.MA || {};
-  // The support address, also where an owner writes to stop Maya while Pause isn't built. Confirmed by Ori on
-  // 2026-12-15 as Mayassist's business mailbox. If it ever changes, set confirmed to false until the new one is
-  // confirmed: the panel then marks it as unconfirmed wherever it shows it.
+  // The support address, also where an owner writes to stop Maya while Pause isn't built. If it ever changes, set
+  // confirmed to false until the new one is confirmed: the panel then marks it as unconfirmed wherever it shows it.
   MA.support = { email: "team@mayassist.ai", confirmed: true };
   MA.strings = {
     "app.title": "Mayassist owner panel",
@@ -40,6 +39,7 @@
     "signin.lapsed": "You were signed out. Sign in again to carry on.",
     "signin.noAccount": "No account yet? Mayassist is in a private pilot. Write to {email}.",
     "signin.out": "Sign out",
+    "signin.outFailed": "Signing out didn't work, so you may still be signed in. Try again.",
     "signin.previewWho": "Preview: who signs in",
     "signin.previewOwner": "Alex, whose Maya is already running (made-up)",
     "signin.previewNew": "Robin, a new owner who hasn't set Maya up yet (made-up)",
@@ -47,6 +47,7 @@
     // Setup steps
     "setup.title": "Set up Maya",
     "setup.intro": "Seven short steps. Each one is saved as you go, so you can stop and come back. Maya stays paused until you start her.",
+    "setup.introAuto": "Each step is saved as you go, so you can stop and come back. Steps that aren't ready yet are set up by Mayassist with you. Maya starts answering as soon as WhatsApp is linked.",
     "setup.stepsLabel": "Setup steps",
     "setup.progress": "{done} of {total} done",
     "setup.step.about": "About you",
@@ -84,7 +85,7 @@
     "setup.phone.ownerNumber": "Your own WhatsApp number",
     "setup.phone.ownerNumberHelp": "Maya sends her test message here, and writes to you here when something needs you.",
     "setup.phone.previewNumbers": "In the preview, use made-up numbers starting with +999.",
-    "setup.phone.badNumber": "Write the number with + and the country code.",
+    "setup.phone.badNumber": "Write the number with + and the country code, and no (0), for example +972 50 000 0000.",
     "setup.wa.intro": "Next, Maya links to the WhatsApp account on her phone, the way WhatsApp Web does.",
     "setup.wa.noticeTitle": "Before you link",
     "setup.wa.noticeVersion": "Notice version {version}",
@@ -94,14 +95,20 @@
     "setup.wa.notAvailable": "Linking WhatsApp is early access. Mayassist adds owners one by one, and this account isn't on the list yet.",
     "setup.wa.needsPhone": "Save Maya's dedicated number first.",
     "setup.wa.codeComing": "Asking Maya's phone for a linking code\u2026",
+    "setup.wa.codeSay": "Linking code: {code}",
+    "setup.wa.startsNow": "Maya starts as soon as WhatsApp is linked. From then on she answers people who write to this number. There is no Start step after this one, so ask for a code only when you're ready.",
+    "setup.wa.starting": "Maya is starting. This page opens your panel once she is running, usually within a few minutes. If it takes longer, write to {email}.",
     "setup.wa.failed": "The last linking code didn't work. You can ask for a new one.",
     "setup.wa.failed.whatsapp_banned": "WhatsApp refused Maya's number. It can't be linked again from here; contact Mayassist.",
     "setup.wa.failed.wrong_number": "WhatsApp linked a different number from Maya's. Check which phone you used, then ask for a new code.",
     "setup.wa.failed.number_changed": "Maya's number changed, so the old code was cancelled.",
-    "setup.error.busy": "Wait a minute before asking for a new code. You can ask for five codes a day.",
+    "setup.wa.failed.expired": "That code ran out before it was used. You can ask for a new one.",
+    "setup.wa.failed.no_answer_from_maya": "Maya's phone line didn't answer in time, so there is no code. You can ask again.",
+    "setup.error.busy": "A new code can't be asked for just yet. There is one code at a time, at least a minute apart, and five a day at most.",
     "setup.error.locked": "Maya's number is linked, so it can't be changed here. Contact Mayassist to change it.",
     "setup.error.not_available": "Linking WhatsApp is early access, and this account isn't on the list yet.",
     "setup.error.notice_changed": "The notice has changed since this page loaded. Read the new one and accept it again.",
+    "setup.error.number_not_available": "That number can't be used for Maya. Choose another one, or contact Mayassist.",
     "setup.error.already_linked": "Maya's number is already linked.",
     "setup.error.whatsapp_banned": "WhatsApp refused Maya's number. It can't be linked again from here; contact Mayassist.",
     "setup.wa.ackFirst": "Please tick the box first.",
@@ -110,9 +117,8 @@
     "setup.wa.how1": "Open WhatsApp and go to Settings, then Linked devices.",
     "setup.wa.how2": "Choose Link a device, then the option to link with a phone number instead of a QR code.",
     "setup.wa.how3": "Type the code above.",
-    "setup.wa.expires": "The code works until {time}.",
+    "setup.wa.expires": "The code works until {time}. After that you can ask for a new one here.",
     "setup.wa.waiting": "Waiting for WhatsApp to confirm the link\u2026",
-    "setup.wa.newCode": "Get a new code",
     "setup.wa.previewLink": "Preview: pretend the code was entered",
     "setup.wa.linkedTo": "Maya is linked to WhatsApp on {number}.",
     "setup.google.intro": "Maya needs your calendar to find free times and to add the meetings she books. Google will ask you to allow:",
@@ -189,7 +195,9 @@
     "pause.resumeYes": "Resume",
     "pause.shortcut": "Shortcut: Alt+Shift+P",
     "pause.notBuilt": "Pausing from the panel isn't ready yet, so this button can't stop Maya. Contact Mayassist to stop her: {email}",
+    "pause.uncertain": "Mayassist didn't answer, so we can't tell whether that worked. Check Maya's state above. To be sure she stops, contact Mayassist: {email}",
     "support.placeholder": "(placeholder address, not confirmed yet)",
+    "pause.cantRestarting": "Maya is restarting. Pause is available again once she is running.",
     "pause.cantNow": "Pause isn't available while Maya is held or can't be reached.",
 
     // Home
@@ -269,7 +277,7 @@
     "maya.tone": "Her tone",
     "maya.toneHelp": "How she writes to the people she talks to.",
     "maya.disclosure": "How she says she's an AI",
-    "maya.disclosureLocked": "Locked. Maya always says she is an AI, in her first message and whenever she is asked. No setting can change that, and no setting can give her new powers.",
+    "maya.disclosureLocked": "Locked. Maya says she is an AI in her first message to each person, and is told to say so whenever someone asks. No setting can change that, and no setting can give her new powers.",
     "tone.warm": "Warm",
     "tone.warm.help": "Friendly and personal.",
     "tone.brief": "Brief",
@@ -309,7 +317,7 @@
     "proposal.decline": "Decline",
     "proposal.dismiss": "Dismiss",
     "proposal.rollBack": "Roll back this change",
-    "proposal.stepUpPreview": "In the real panel you'll confirm it's you (passkey or e-mail link) before this goes ahead.",
+    "proposal.stepUpPreview": "In the real panel you'll confirm it's you by signing in with Google again before this goes ahead.",
     "proposal.status.checking": "Checking",
     "proposal.status.check_failed": "Refused by the check",
     "proposal.status.waiting": "Waiting for you",
@@ -372,6 +380,7 @@
     "report.what": "What happened?",
     "report.about": "About activity item {ref}.",
     "report.send": "Send report",
+    "report.uncertain": "Mayassist didn't answer, so we can't tell whether your report arrived. Look in {reports} before you send it again.",
     "report.status.received": "Received",
     "report.status.looking": "Looking into it",
     "report.status.fixed_settings": "Fixed in your settings",
@@ -397,6 +406,8 @@
     "settings.deleteItem4": "copies in backups, when the backups expire.",
     "settings.deleteWhen": "How fast this happens, and how long backups are kept, will match the privacy page. That window is still to be decided.",
     "settings.deleteButton": "Delete my data",
+    "settings.deleteAsk": "Delete all of this? It can't be undone.",
+    "settings.deleteYes": "Yes, delete my data",
     "settings.requested": "Requested. You'll get a receipt by e-mail.",
     "settings.previewOff": "Export and delete are switched off in this preview, because there is no server behind it.",
 
@@ -420,9 +431,14 @@
     "error.title": "Something went wrong",
     "error.step_up_required": "Please sign in again to confirm it's you.",
     "stepUp.button": "Sign in again",
+    "stepUp.data": "This needs a fresh sign-in.",
     "stepUp.support": "Giving or ending support access needs a fresh sign-in.",
-    "error.generic": "Something went wrong. Nothing was changed.",
+    "error.generic": "Something went wrong. Please try again.",
+    "error.refused": "That wasn't accepted, so nothing was changed. If it keeps happening, contact Mayassist.",
+    "error.uncertain": "Mayassist didn't answer, so we can't tell whether that went through. Check before you try again.",
     "error.network": "The panel couldn't reach Mayassist. Check your connection and try again.",
+    "error.timeout": "Mayassist took too long to answer. Please try again.",
+    "error.bad_answer": "Mayassist sent an answer the panel couldn't read. Please try again.",
     "error.unreachable": "Maya can't be reached right now, so nothing was changed.",
     "error.maya_held": "Maya is held, so this can't be done now. Mayassist has been told.",
     "error.busy": "Maya is applying another change. Try again when she's back.",
@@ -444,8 +460,12 @@
     "error.hours_order": "Your day has to start before it ends.",
     "error.value_has_controls": "That contains hidden direction characters. Please type it again.",
     "error.phone_invalid": "Check the numbers: write them with + and the country code.",
+    "error.number_not_available": "That number can't be used for Maya. Choose another one, or contact Mayassist.",
     "error.numbers_same": "Maya's number has to be different from your own.",
     "error.step_order": "Finish the step before this one first.",
+    "error.already_linked": "Maya's number is already linked.",
+    "error.notice_changed": "The notice has changed. Read the new one and accept it again.",
+    "error.whatsapp_banned": "WhatsApp refused Maya's number. It can't be linked again from here; contact Mayassist.",
     "error.acknowledge_needed": "Please confirm you've read the note first.",
     "error.whatsapp_not_linked": "Link WhatsApp first.",
     "error.setup_incomplete": "A step is still to do. The list shows which.",
@@ -455,6 +475,10 @@
     "error.use_connect": "Use Connect Google Calendar, or Skip for now.",
     "error.http_401": "Please sign in again.",
     "error.http_403": "You don't have access to this.",
+
+    // The page wasn't told which server to use (api/index.js)
+    "stopped.title": "The panel isn't connected",
+    "stopped.text": "This copy of the panel hasn't been connected to Mayassist, so it won't start. It can't show or change anything about Maya.",
 
     "notFound.title": "Nothing here",
     "notFound.home": "Back to Home",

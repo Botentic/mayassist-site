@@ -39,9 +39,19 @@
   /** "HH:MM" on a 24-hour clock. */
   function isClock(text) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(text || "")); }
 
+  /** A typed phone number as + and digits, or "" when it isn't one. Spaces, dashes, dots, brackets and hidden
+   * direction marks (copied along from contact cards) are dropped, and 00 becomes +. A "(0)" after the country
+   * code, or its Israeli form +9720..., is refused rather than guessed at. */
+  function phone(typed) {
+    var text = String(typed || "").replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\u061C\uFEFF]/g, "");
+    if (/\(\s*0\s*\)/.test(text)) return "";
+    text = text.replace(/[\s\-\u2010-\u2015().]/g, "").replace(/^00/, "+");
+    return /^\+[1-9][0-9]{6,14}$/.test(text) && !/^\+9720/.test(text) ? text : "";
+  }
+
   MA.format = {
     time: time, day: day, shortDay: shortDay, dateTime: dateTime, dayKey: dayKey, isSameDay: isSameDay,
-    viewerZone: viewerZone, isValidZone: isValidZone, languageName: languageName, isClock: isClock
+    viewerZone: viewerZone, isValidZone: isValidZone, languageName: languageName, isClock: isClock, phone: phone
   };
   if (typeof module !== "undefined" && module.exports) module.exports = MA.format;
 })(typeof window !== "undefined" ? window : globalThis);

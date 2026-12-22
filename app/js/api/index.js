@@ -1,13 +1,26 @@
 /* Mayassist panel: pick the backend. index.html says which in <meta name="mayassist-api">:
- * "mock" (made-up data, the default in this repo) or "http" (the real control plane). */
+ * "http" (the real server) or "mock" (made-up data, as committed in this repo).
+ * Made-up data looks like a working panel, so it never runs by accident: only from a file, on this computer
+ * (localhost), or on a preview whose page also says <meta name="mock-preview" content="allow">. Anything else,
+ * a missing or misspelt choice included, gives null and the panel refuses to start. */
 (function (root) {
   "use strict";
   var MA = root.MA;
   MA.api.choose = function (doc) {
     var meta = doc.querySelector('meta[name="mayassist-api"]');
-    var mode = meta ? meta.getAttribute("content") : "mock";
+    var mode = meta ? meta.getAttribute("content") : "";
     if (mode === "http") return MA.api.createHttpApi({ base: "/api/v1" });
-    return MA.api.createMockApi(root.MAYASSIST_MOCK_OPTIONS); // tests may shorten the made-up delays
+    var flag = doc.querySelector('meta[name="mock-preview"]');
+    if (mode === "mock" && MA.api.mockAllowed(root.location, flag && flag.getAttribute("content"))) {
+      return MA.api.createMockApi(root.MAYASSIST_MOCK_OPTIONS); // tests may shorten the made-up delays
+    }
+    return null;
+  };
+
+  MA.api.mockAllowed = function (loc, flag) {
+    if (flag === "allow") return true;
+    loc = loc || {};
+    return loc.protocol === "file:" || ["localhost", "127.0.0.1", "[::1]"].indexOf(loc.hostname) >= 0;
   };
 
   /** Wrap a backend so that any answer of "signed_out" (a lapsed session) calls onSignedOut once per answer.

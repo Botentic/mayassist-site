@@ -26,7 +26,7 @@
     MA.pages.push(page);
   };
 
-  /** The words for why Maya is held, by the server's reason code (mayassist-server docs/CONTROL_PLANE.md). */
+  /** The words for why Maya is held, by the server's reason code. */
   var HELD = {
     setting_refused: "held.setting", keeps_stopping: "held.keepsStopping", operator_needed: "held.operator",
     not_linked: "held.notLinked",
@@ -37,6 +37,22 @@
   MA.heldKey = function (code) {
     if (HELD[code]) return HELD[code];
     return /^whatsapp_/.test(code || "") ? "held.waFailing" : "held.unknown";
+  };
+
+  /** The words for a failed call. extra: a screen's own wording by code, tried first ("setup.error." and so on).
+   * A write whose answer never came is never described as "nothing changed". */
+  ui.errText = function (err, extra) {
+    var code = (err && err.code) || "";
+    if (err && err.uncertain) return MA.t("error.uncertain");
+    if (extra && MA.strings[extra + code]) return MA.t(extra + code);
+    if (code !== "title" && MA.strings["error." + code]) return MA.t("error." + code);
+    return err && err.write ? MA.t("error.refused") : MA.t("error.generic");
+  };
+
+  /** Switching a button off can drop the keyboard's place; put it back, unless the owner has moved on. */
+  ui.refocus = function (el) {
+    var now = root.document.activeElement;
+    if (el && (!now || now === root.document.body)) el.focus();
   };
 
   /** Data the server hasn't built yet stands in as null, so a screen can still show the rest. */
@@ -71,8 +87,7 @@
 
   ui.errorCard = function (err, retry) {
     var code = err && err.code;
-    var key = "error." + code;
-    var message = MA.strings[key] ? MA.t(key) : MA.t("error.generic");
+    var message = ui.errText(err);
     if (code === "not_built") return h("div", { class: "card" }, h("p", { class: "muted" }, message));
     return h("div", { class: "card error-card", role: "alert" },
       h("p", null, message),

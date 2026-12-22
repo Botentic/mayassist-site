@@ -3,7 +3,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..", "app", "js");
 const ORDER = [
   "core/i18n.js", "core/strings.js", "core/dom.js", "core/format.js",
-  "api/contract.js", "api/mock-data.js", "api/mock.js", "api/http.js"
+  "api/contract.js", "api/mock-data.js", "api/mock.js", "api/http.js", "api/index.js"
 ];
 module.exports = function load() {
   for (const f of ORDER) require(path.join(APP, f));

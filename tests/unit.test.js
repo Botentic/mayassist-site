@@ -47,7 +47,7 @@ test("the real client calls the paths in app/API.md and turns errors into ApiErr
   const fetch = (url, init) => {
     calls.push([init.method, url, init.headers["X-Mayassist-CSRF"] || ""]);
     if (url.endsWith("/approve")) return Promise.resolve({ ok: false, status: 409, json: () => Promise.resolve({ error: { code: "busy" } }) });
-    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) });
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ maya: { state: "running" }, whatsapp: { state: "linked" } }) });
   };
   const http = MA.api.createHttpApi({ fetch, base: "/api/v1" });
   await http.getStatus();
@@ -189,10 +189,11 @@ test("a new owner's setup checks each step and keeps Maya paused until Start", a
   await api.saveSetupStep("maya", { nameWithOthers: "Maya", tone: "brief" });
   await api.saveSetupStep("phone", { mayaNumber: "+999 555 0100", ownerNumber: "+999 555 0199", kind: "spare_phone" });
   const notice = (await api.getSetup()).whatsapp.notice;
-  assert.equal(notice.version, "early-1");
+  assert.match(notice.text, /^Sample notice for the preview/);
   await assert.rejects(api.saveSetupStep("whatsapp", { acknowledge: true, noticeVersion: "draft-1" }), (e) => e.code === "notice_changed");
   let s = await api.saveSetupStep("whatsapp", { acknowledge: true, noticeVersion: notice.version });
   assert.equal(s.whatsapp.pairing.code, "FAKE-1234");
+  await assert.rejects(api.saveSetupStep("whatsapp", { acknowledge: true, noticeVersion: notice.version }), (e) => e.code === "already_linked" || e.code === "busy");
   assert.equal((await api.getPairing()).state, "linked");
   await assert.rejects(api.saveSetupStep("people", { people: [{ name: "Sam", phone: "12", tier: 3 }] }), (e) => e.code === "phone_invalid");
   await api.saveSetupStep("people", { people: [{ name: "Sam Test", phone: "+999 555 0111", tier: 3 }] });
@@ -224,11 +225,81 @@ test("the real client starts sign-in as a full-page trip and treats the server's
   await assert.rejects(http.signIn("myspace"), (e) => e.code === "provider_unknown");
 });
 
-test("the preview's WhatsApp notice is the server's text, word for word", () => {
-  // SHA-256 of NOTICE_TEXT in mayassist-server src/maya_control/setup.py (version early-1, commit 365e3fd).
-  const { createHash } = require("node:crypto");
-  const n = MA.mockData.WA_NOTICE;
-  assert.equal(n.version, "early-1");
-  assert.equal(createHash("sha256").update(n.text, "utf8").digest("hex"),
-    "edc2603874f8ac75d118b3b0b557cbfd9b58d647a76f699e526a189cc1ca6662");
+// ---- Answers that are missing, broken or late (the real client) ----
+
+const answers = (status, body) => ({ ok: status < 400, status, json: () => body === undefined ? Promise.reject(new SyntaxError("not JSON")) : Promise.resolve(body) });
+const client = (res, more) => MA.api.createHttpApi(Object.assign({ fetch: () => Promise.resolve(res) }, more));
+const failed = (promise) => promise.then(() => assert.fail("should have failed"), (e) => e);
+
+test("a 200 that isn't the JSON the call needs is an error, not an empty answer", async () => {
+  for (const res of [answers(200), answers(200, null), answers(200, "hello"), answers(200, {})]) {
+    for (const m of ["getAuth", "getSession", "getStatus", "pause", "resume"]) {
+      assert.equal((await failed(client(res)[m]())).code, "bad_answer", m);
+    }
+  }
+  assert.equal((await failed(client(answers(200)).listReports())).code, "bad_answer");
+  assert.equal(await client({ ok: true, status: 204 }).signOut(), null);
+});
+
+test("a write without a clear answer is uncertain; a refusal and a read are not", async () => {
+  const lost = MA.api.createHttpApi({ fetch: () => Promise.reject(new Error("offline")) });
+  assert.equal((await failed(lost.pause())).uncertain, true);
+  assert.equal((await failed(lost.getStatus())).uncertain, false);
+  assert.equal((await failed(client(answers(504)).pause())).uncertain, true);
+  assert.equal((await failed(client(answers(503, { error: { code: "unreachable" } })).pause())).uncertain, true);
+  assert.equal((await failed(client(answers(200)).pause())).uncertain, true);
+  assert.equal((await failed(client(answers(501, { error: { code: "not_built" } })).pause())).uncertain, false);
+  assert.equal((await failed(client(answers(409, { error: { code: "busy" } })).pause())).uncertain, false);
+});
+
+test("a call with no answer ends by itself, and is uncertain for a write", async () => {
+  let aborted = 0;
+  const fetch = (url, init) => { init.signal.addEventListener("abort", () => { aborted += 1; }); return new Promise(() => {}); };
+  const slow = MA.api.createHttpApi({ fetch, timeoutMs: 20 });
+  const read = await failed(slow.getStatus());
+  assert.equal(read.code, "timeout");
+  assert.equal(read.uncertain, false);
+  assert.equal((await failed(slow.pause())).uncertain, true);
+  assert.equal(aborted, 2);
+});
+
+test("made-up data never runs by accident", () => {
+  const page = (api, preview) => ({ querySelector: (s) => {
+    const v = s.includes("mayassist-api") ? api : preview;
+    return v === undefined ? null : { getAttribute: () => v };
+  } });
+  const at = (loc, doc) => {
+    const had = Object.getOwnPropertyDescriptor(globalThis, "location");
+    Object.defineProperty(globalThis, "location", { value: loc, configurable: true, writable: true });
+    const fetchWas = globalThis.fetch;
+    try { const got = MA.api.choose(doc); return got && got.kind; } finally {
+      globalThis.fetch = fetchWas;
+      if (had) Object.defineProperty(globalThis, "location", had); else delete globalThis.location;
+    }
+  };
+  const disk = { protocol: "file:", hostname: "" }, here = { protocol: "http:", hostname: "127.0.0.1" };
+  const web = { protocol: "https:", hostname: "panel.example.com" };
+  assert.equal(at(disk, page("mock")), "mock");
+  assert.equal(at(here, page("mock")), "mock");
+  assert.equal(at({ protocol: "http:", hostname: "localhost" }, page("mock")), "mock");
+  assert.equal(at(web, page("mock")), null);
+  assert.equal(at({ protocol: "https:", hostname: "localhost.example.com" }, page("mock")), null);
+  assert.equal(at(web, page("mock", "allow")), "mock");
+  assert.equal(at(web, page("mock", "")), null);
+  for (const loc of [disk, here, web]) {
+    assert.equal(at(loc, page(undefined)), null, "a missing choice is not a choice of made-up data");
+    assert.equal(at(loc, page("htp")), null);
+    assert.equal(at(loc, page("http")), "http");
+  }
+});
+
+test("phone numbers: separators and hidden marks are dropped, doubtful ones are refused", () => {
+  const mark = String.fromCharCode(0x202a), end = String.fromCharCode(0x202c), lrm = String.fromCharCode(0x200e);
+  for (const typed of ["+972501234567", "+972 50-123-4567", "+972 (50) 123.4567", "00972501234567", mark + "+972 50-123-4567" + end, lrm + "+972501234567"]) {
+    assert.equal(MA.format.phone(typed), "+972501234567", typed);
+  }
+  for (const typed of ["", "0501234567", "+972 (0)50 123 4567", "+972 0501234567", "+97 2", "+12345678901234567", "call me"]) {
+    assert.equal(MA.format.phone(typed), "", typed);
+  }
+  assert.equal(MA.format.phone("+39 06 1234 5678"), "+390612345678", "a 0 belongs there in Italy");
 });

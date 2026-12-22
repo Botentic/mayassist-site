@@ -1,6 +1,6 @@
 /* Mayassist panel: a MADE-UP backend that runs in the browser, for the preview.
  * It follows the same contract as http.js (see contract.js and app/API.md), so swapping it for the real
- * server is a one-line change in index.html. It also simulates what the server design says owners will
+ * server is a one-line change in index.html (js/api/index.js says where this one may run). It also simulates what the server design says owners will
  * see: a restart to apply a change, a refused change rolled back by itself, Held and Can't reach.
  * In the preview, a restart takes a few seconds; the real one can take up to 10 minutes. */
 (function (root) {
@@ -50,7 +50,6 @@
     if (!st) return null;
     try { var v = st.getItem(STORE_KEY); return v === "owner" || v === "setup" ? v : null; } catch (e) { return null; }
   }
-  var PHONE = /^\+[0-9][0-9 ]{6,19}$/;
 
   function createMockApi(options) {
     options = options || {};
@@ -152,7 +151,7 @@
         phone: st.phone,
         notBuilt: [],
         whatsapp: { state: db.status.whatsapp.state, acknowledgedAt: st.whatsapp.acknowledgedAt, pairing: st.whatsapp.pairing,
-          available: true, linkKind: "whatsapp_unofficial", notice: MA.mockData.WA_NOTICE },
+          available: true, notice: MA.mockData.WA_NOTICE },
         google: { state: db.connections.google.state, account: db.connections.google.account, scopes: db.connections.google.scopes },
         people: db.people.map(function (p) { return { id: p.id, name: p.name, phone: p.phone, tier: p.tier }; }),
         tiers: db.tiers,
@@ -220,15 +219,18 @@
           changes.forEach(function (c) { api.setPath(db.profile, c.path, c.to); });
           db.profile.maya.disclosure = "I'm " + db.profile.maya.nameWithOthers + ", an AI assistant working for " + db.profile.about.name.split(" ")[0] + ".";
         } else if (id === "phone") {
-          var maya = String(data.mayaNumber || "").trim(), own = String(data.ownerNumber || "").trim();
-          if (!PHONE.test(maya) || !PHONE.test(own)) return fail("phone_invalid");
-          if (maya.replace(/ /g, "") === own.replace(/ /g, "")) return fail("numbers_same");
+          var maya = MA.format.phone(data.mayaNumber), own = MA.format.phone(data.ownerNumber);
+          if (!maya || !own) return fail("phone_invalid");
+          if (maya === own) return fail("numbers_same");
           if (["spare_phone", "esim"].indexOf(data.kind) < 0) return fail("choice_unknown");
           st.phone = { mayaNumber: maya, ownerNumber: own, kind: data.kind };
         } else if (id === "whatsapp") {
           if (st.steps.phone !== "done") return fail("step_order");
           if (data.acknowledge !== true) return fail("acknowledge_needed");
           if (data.noticeVersion !== MA.mockData.WA_NOTICE.version) return fail("notice_changed");
+          if (db.status.whatsapp.state === "linked") return fail("already_linked");
+          var live = st.whatsapp.pairing;
+          if (live && live.state === "code" && Date.now() < new Date(live.expiresAt).getTime()) return fail("busy");
           st.whatsapp.acknowledgedAt = nowIso();
           st.whatsapp.noticeVersion = String(data.noticeVersion || "");
           st.whatsapp.pairing = { state: "code", code: "FAKE-1234", issuedAt: nowIso(), expiresAt: new Date(Date.now() + 180000).toISOString() };
@@ -243,11 +245,11 @@
             var pp = list[i];
             if (!String(pp.name || "").trim()) return fail("value_empty");
             if (BIDI.test(pp.name)) return fail("value_has_controls");
-            if (!PHONE.test(String(pp.phone || "").trim())) return fail("phone_invalid");
+            if (!MA.format.phone(pp.phone)) return fail("phone_invalid");
             if (!(pp.tier >= 1 && pp.tier <= db.tiers.length)) return fail("choice_unknown");
           }
           list.forEach(function (pp) {
-            db.people.push({ id: "p" + (db.people.length + 1), name: String(pp.name).trim(), phone: String(pp.phone).trim(),
+            db.people.push({ id: "p" + (db.people.length + 1), name: String(pp.name).trim(), phone: MA.format.phone(pp.phone),
               language: db.profile.about.language, tier: Number(pp.tier), lastContactAt: null, context: "", summary: null });
           });
           st.steps.people = list.length ? "done" : "skipped";

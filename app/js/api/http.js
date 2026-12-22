@@ -1,9 +1,9 @@
-/* Mayassist panel: the REAL backend client, for when mayassist-server's control plane serves the panel.
- * Same methods as mock.js. Paths follow app/API.md. Checked by reading mayassist-server's control plane
- * (src/maya_control/app.py at 822eee6), not against a running server: session, status, connections, reports
- * and support access are built there; the rest answers 501 not_built for now.
+/* Mayassist panel: the REAL backend client, for when the server serves the panel.
+ * Same methods as mock.js. Paths follow app/API.md, which says what is built.
  * The panel and the API share one origin, so the session cookie goes with each request and no token is
- * kept in JavaScript. Writes carry a CSRF header the server is asked to check. */
+ * kept in JavaScript. Writes carry a CSRF header the server is asked to check.
+ * A write that ends without a clear answer (no connection, no answer in time, a 5xx, or a page instead of data)
+ * may still have gone through. Its error carries uncertain: true, and the panel never says "nothing changed". */
 (function (root) {
   "use strict";
   var MA = root.MA = root.MA || {};
@@ -13,8 +13,10 @@
     options = options || {};
     var base = (options.base || "/api/v1").replace(/\/$/, "");
     var fetchFn = options.fetch || root.fetch.bind(root);
+    var timeoutMs = options.timeoutMs || 20000;
 
-    function request(method, path, body) {
+    /** check(data): false when a 2xx answer isn't the shape this call needs. */
+    function request(method, path, body, check) {
       var init = {
         method: method,
         credentials: "same-origin",
@@ -25,20 +27,45 @@
         init.body = JSON.stringify(body);
       }
       if (method !== "GET") init.headers["X-Mayassist-CSRF"] = "1";
-      return fetchFn(base + path, init).then(function (res) {
+      var write = method !== "GET";
+      function failure(code, message, status) {
+        var err = new api.ApiError(code, message, status);
+        err.write = write;
+        err.uncertain = write && (!status || status < 400 || (status >= 500 && code !== "not_built"));
+        return err;
+      }
+      var stop = typeof root.AbortController === "function" ? new root.AbortController() : null;
+      if (stop) init.signal = stop.signal;
+      var timer = null;
+      var late = new Promise(function (_, reject) {
+        timer = setTimeout(function () {
+          reject(failure("timeout", "No answer in time."));
+          if (stop) stop.abort();
+        }, timeoutMs);
+      });
+      var answer = fetchFn(base + path, init).then(function (res) {
         if (res.status === 204) return null;
-        return res.json().catch(function () { return null; }).then(function (data) {
-          if (res.ok) return data;
+        return res.json().then(function (data) { return { data: data }; }, function () { return {}; }).then(function (got) {
+          var data = got.data;
+          if (res.ok) {
+            if (!data || typeof data !== "object" || (check && !check(data))) throw failure("bad_answer", "Not the answer the panel expected.", res.status);
+            return data;
+          }
           var err = (data && data.error) || {};
-          var code = err.code;
+          var code = typeof err.code === "string" ? err.code : "";
           // The server says "http_401" (or nothing) when there's no session; the panel calls that signed_out.
           if (res.status === 401 && (!code || code === "http_401")) code = "signed_out";
-          throw new api.ApiError(code || "http_" + res.status, err.message, res.status);
+          throw failure(code || "http_" + res.status, err.message, res.status);
         });
       }, function () {
-        throw new api.ApiError("network", "The panel couldn't reach Mayassist.");
+        throw failure("network", "The panel couldn't reach Mayassist.");
       });
+      function done() { clearTimeout(timer); }
+      answer.then(done, done);
+      return Promise.race([answer, late]);
     }
+    function isStatus(s) { return Boolean(s.maya && typeof s.maya.state === "string" && s.whatsapp && typeof s.whatsapp.state === "string"); }
+    function isSession(s) { return Boolean(s.owner && typeof s.owner === "object"); }
     function q(params) {
       var parts = Object.keys(params || {}).filter(function (k) { return params[k] !== undefined && params[k] !== null && params[k] !== ""; })
         .map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); });
@@ -59,11 +86,11 @@
       kind: "http",
       // The server's /session is who is signed in; signed out is a 401. Turned into the panel's auth shape.
       getAuth: function () {
-        return request("GET", "/session").then(function (s) {
-          var owner = (s && s.owner) || {};
+        return request("GET", "/session", undefined, isSession).then(function (s) {
+          var owner = s.owner;
           return { signedIn: true, provider: "google",
             user: { displayName: owner.displayName || "", email: owner.email || "" },
-            account: { state: (s && s.account && s.account.state) || "ready" } };
+            account: { state: (s.account && s.account.state) || "ready" } };
         }, function (err) {
           if (err && err.code === "signed_out") return { signedIn: false, providers: api.PROVIDERS.slice() };
           throw err;
@@ -83,10 +110,10 @@
       listSkills: function () { return request("GET", "/skills"); },
       requestSkill: function (skillId) { return request("POST", "/skills/" + id(skillId) + "/request", {}); },
       getUpdates: function () { return request("GET", "/updates"); },
-      getSession: function () { return request("GET", "/session"); },
-      getStatus: function () { return request("GET", "/status"); },
-      pause: function () { return request("POST", "/maya/pause", {}); },
-      resume: function () { return request("POST", "/maya/resume", {}); },
+      getSession: function () { return request("GET", "/session", undefined, isSession); },
+      getStatus: function () { return request("GET", "/status", undefined, isStatus); },
+      pause: function () { return request("POST", "/maya/pause", {}, isStatus); },
+      resume: function () { return request("POST", "/maya/resume", {}, isStatus); },
       listNeedsYou: function () { return request("GET", "/needs-you"); },
       listActivity: function (query) { return request("GET", "/activity" + q(query)); },
       listPeople: function () { return request("GET", "/people"); },
