@@ -29,7 +29,8 @@
     function say(text) { if (live.textContent !== text) live.textContent = text; }
     /** True when Maya starts by herself once WhatsApp is linked. */
     function startsItself(s) { return notBuilt(s, "start"); }
-    function isLinked(s) { return s.whatsapp.state === "linked"; }
+    /* The line can be linked while the step still asks for something, such as a newer notice: linked is what counts. */
+    function isLinked(s) { return s.whatsapp.state === "linked" || Boolean(s.whatsapp.pairing && s.whatsapp.pairing.state === "linked"); }
 
     function firstOpen(s, from) {
       var ids = api.SETUP_STEPS;
@@ -198,6 +199,11 @@
       return form;
     }
 
+    function failedText(pairing) {
+      var key = "setup.wa.failed." + pairing.reason;
+      return MA.t(MA.strings[key] ? key : "setup.wa.failed");
+    }
+
     function whatsappStep(s) {
       var w = s.whatsapp;
       var error = h("p", { class: "form-error", role: "alert" });
@@ -206,7 +212,7 @@
       var linkStarts = startsItself(s);
       var flash = st.flash ? h("p", { class: "form-error", role: "alert" }, st.flash) : null;
       st.flash = null;
-      if (w.state === "linked") {
+      if (isLinked(s)) {
         var linkedTo = h("p", null, ui.pill("running", MA.t("wa.linked")), " ", MA.tp("setup.wa.linkedTo", { number: d.ltr(s.phone && s.phone.mayaNumber) }));
         if (linkStarts) return [linkedTo, h("p", { class: "note", role: "status" }, MA.tp("setup.wa.starting", { email: ui.supportEmail() })), nav(null)];
         return [
@@ -254,7 +260,7 @@
         ];
       }
       var failed = pairing && pairing.state === "failed"
-        ? h("p", { class: "form-error" }, MA.t(MA.strings["setup.wa.failed." + pairing.reason] ? "setup.wa.failed." + pairing.reason : "setup.wa.failed"))
+        ? h("p", { class: "form-error" }, failedText(pairing))
         : null;
       if (!w.notice || !w.notice.text) {
         return [failed, h("p", { class: "form-error" }, MA.t("setup.wa.noNotice")), nav(null)];
@@ -329,8 +335,10 @@
     function follow(s) {
       stopPolling();
       var p = s.whatsapp.pairing && s.whatsapp.pairing.state;
-      if (startsItself(s) && isLinked(s)) watchStart();
-      else if (st.current === "whatsapp" && !isLinked(s) && (p === "code" || p === "waiting")) watchPairing();
+      if (st.current === "whatsapp" && !isLinked(s) && (p === "code" || p === "waiting")) watchPairing();
+      /* A code typed at the last moment can link after this page was told it ran out, and then Maya starts too. So once
+         a code was asked for, keep looking for her start on every screen that follows. */
+      else if (startsItself(s) && (isLinked(s) || p || s.whatsapp.state === "not_available")) watchStart();
     }
 
     function googleStep(s) {
@@ -453,7 +461,8 @@
       var s = st.setup;
       var pairing = st.current === "whatsapp" && s.whatsapp.pairing;
       follow(s);
-      say(pairing && pairing.state === "code" && pairing.code ? MA.t("setup.wa.codeSay", { code: pairing.code.split("").join(" ") }) : "");
+      say(!pairing ? "" : pairing.state === "code" && pairing.code ? MA.t("setup.wa.codeSay", { code: pairing.code.split("").join(" ") })
+        : pairing.state === "failed" ? failedText(pairing) : isLinked(s) ? MA.t("wa.linked") : "");
       d.clear(holder);
       var closed = s.steps.filter(function (x) { return isClosed(x.state); }).length;
       var title = h("h2", { id: "setup-step-title", tabindex: "-1" }, MA.t("setup.step." + st.current));

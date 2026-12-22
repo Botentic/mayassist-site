@@ -284,6 +284,32 @@ test("a changed notice is shown and ticked again before it is accepted, and its 
   p.doc.getElementById("wa-ack").click();
   p.button("Get a linking code").click();
   assert.deepEqual(sent(), ["n-1", "n-2"]);
+  await sleep(80); // let the answer be drawn before the page is closed
+});
+
+test("a code that links at the last moment still opens the panel, whatever the page was told before", async () => {
+  const late = [
+    setup("failed", { state: "failed", code: null, reason: "expired" }, { accepted: "2026-12-15T21:00:00Z" }),
+    setup("not_available", { state: "failed", code: null, reason: "early_access_ended" })
+  ];
+  for (const now of late) {
+    let ready = false;
+    const p = await open(inSetup({ "GET /session": () => ok(session(ready ? "ready" : "setup")), "GET /setup": () => ok(now) }));
+    p.doc.getElementById("step-whatsapp").click();
+    ready = true;
+    await p.until(() => p.doc.body.getAttribute("data-mode") === "panel" && p.pause());
+  }
+});
+
+test("a line that is linked reads as linked even when the notice has changed since", async () => {
+  const p = await open(inSetup({ "GET /setup": () => ok(setup("needs_acknowledgement", { state: "linked" })) }));
+  assert.match(p.main(), /Maya is starting/);
+  assert.equal(p.button("Get a linking code"), undefined);
+});
+
+test("the end of a code is spoken, with the reason the server gives", async () => {
+  const p = await open(inSetup({ "GET /setup": () => ok(setup("failed", { state: "failed", code: null, reason: "number_not_available" })) }));
+  assert.match(p.doc.querySelector(".visually-hidden").textContent, /can't be used for Maya/);
 });
 
 test("looking for the code survives a failed request, and stops at sign-out", async () => {

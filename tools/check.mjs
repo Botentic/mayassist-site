@@ -34,9 +34,12 @@ for (const f of LEGAL) {
     const live = execFileSync("git", ["show", "origin/main:" + f], { cwd: ROOT });
     if (!live.equals(readFileSync(join(ROOT, f)))) fail(`${f} differs from origin/main (legal text must not change here)`);
   } catch {
-    notes.push(`could not compare ${f} with origin/main (run \`git fetch origin main\`)`);
+    (process.env.CI ? problems : notes).push(`could not compare ${f} with origin/main (run \`git fetch origin main\`)`);
   }
 }
+
+// The switch that lets a hosted preview run on made-up data belongs in that preview's own copy only.
+if (/<meta name="mock-preview"/.test(read("app/index.html"))) fail("app/index.html: the mock-preview line must not be committed");
 
 // 2. CNAME is untouched.
 if (read("CNAME").trim() !== "mayassist.ai") fail("CNAME is not mayassist.ai");

@@ -53,7 +53,9 @@ ws.onmessage = ({ data }) => {
   }
   if (!listening) return;
   if (m.method === "Runtime.exceptionThrown") fail(`${where}: ${m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text}`);
-  if (m.method === "Log.entryAdded" && m.params.entry.level === "error") fail(`${where}: ${m.params.entry.text} ${m.params.entry.url || ""}`);
+  if (m.method === "Log.entryAdded" && m.params.entry.level === "error"
+    // The legal pages stay as they are on the live site, without an icon link, so the browser guesses this address.
+    && m.params.entry.url !== BASE + "/favicon.ico") fail(`${where}: ${m.params.entry.text} ${m.params.entry.url || ""}`);
   if (m.method === "Network.requestWillBeSent" && !/^(data:|blob:)/.test(m.params.request.url) && !m.params.request.url.startsWith(BASE)) {
     fail(`${where}: asked for ${m.params.request.url}`);
   }
@@ -119,7 +121,7 @@ async function keyboard(name) {
     if (!f.shows) fail(`${name}: no visible focus on ${f.what}`);
     if (!f.on) fail(`${name}: focus is off screen on ${f.what}`);
   }
-  if (!seen.length) fail(`${name}: Tab reaches nothing`);
+  if (!seen.some((f) => f.main)) fail(`${name}: Tab never reaches the main part`);
   console.log(`keyboard ${name}: ${seen.map((f) => f.what).join(" | ").slice(0, 600)}`);
 }
 // Left edge of each character of a text, to see the order it is really drawn in.
@@ -163,7 +165,8 @@ try {
       }
     }
     // Pause and Resume with the keyboard only.
-    const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: 'sessionStorage.setItem("mayassist-preview-auth", "owner")' });
+    const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source:
+      'try { sessionStorage.setItem("mayassist-preview-auth", "owner"); } catch {}' });
     await open("/app/#/home", "document.querySelector('#pause-maya') && !document.querySelector('#main .loading')");
     await js('document.getElementById("pause-maya").focus()');
     await enter();

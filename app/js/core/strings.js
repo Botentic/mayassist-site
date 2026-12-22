@@ -104,6 +104,7 @@
     "setup.wa.failed.line_held": "Maya's WhatsApp line is on hold, so no code can be made. Contact Mayassist.",
     "setup.wa.failed.cancelled": "That code was cancelled. You can ask for a new one.",
     "setup.wa.failed.interrupted": "Maya's phone line restarted before the code was used. You can ask for a new one.",
+    "setup.wa.failed.number_not_available": "That number can't be used for Maya. Choose another one, or contact Mayassist.",
     "setup.wa.failed.number_changed": "Maya's number changed, so the old code was cancelled.",
     "setup.wa.failed.expired": "That code ran out before it was used. You can ask for a new one.",
     "setup.wa.failed.no_answer_from_maya": "Maya's phone line didn't answer in time, so there is no code. You can ask again.",

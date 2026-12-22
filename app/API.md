@@ -128,7 +128,7 @@ ready yet and passed by; its PUT answers `501 not_built`.
 `whatsapp.state` is `not_available` (the owner isn't on the early-access list), `needs_phone`,
 `needs_acknowledgement`, `ready_to_pair`, `waiting`, `code`, `linked` or `failed`; `pairing.state` is `waiting`,
 `code`, `linked` or `failed`, and a failed pairing's `reason` can be `whatsapp_banned`, `wrong_number`,
-`number_changed`, `expired` or `no_answer_from_maya` (the panel has words for these, and a general line for the rest).
+`number_changed`, `number_not_available`, `expired`, `no_answer_from_maya`, `cancelled`, `interrupted` or `line_held` (the panel has words for these, and a general line for the rest).
 
 Codes for the WhatsApp step's PUT:
 

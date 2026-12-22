@@ -8,6 +8,7 @@ assets/brand/logo-horizontal.svg
 assets/brand/logo.svg
 assets/brand/mark.svg
 assets/brand/og-image.png
+assets/css/style.css
 assets/site.css
 assets/tokens.css
 how-it-works.html

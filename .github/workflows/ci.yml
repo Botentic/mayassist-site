@@ -52,6 +52,7 @@ jobs:
         with:
           destination: ./_site
       - name: Only the public files are in the built site
+        # assets/css/style.css isn't ours: GitHub's default Jekyll theme adds it, as it does on the live site.
         run: |
           sudo find _site -type f -printf '%P\n' | sort > built.txt
           cat built.txt
