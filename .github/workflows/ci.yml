@@ -35,6 +35,12 @@ jobs:
         with:
           node-version: 22
       - run: node tests/browser/render.mjs
+      - name: Pictures in the log
+        if: always()
+        run: |
+          cd screenshots
+          for f in site-home-phone-light site-home-desktop-dark site-home-desktop-light site-how-it-works-phone-dark site-safety-desktop-light site-design-bidi-test-desktop-light panel-home-phone-light panel-home-desktop-dark panel-people-p2-phone-dark panel-people-p5-desktop-light panel-setup-setup-phone-light panel-signed_out-home-desktop-light panel-settings-phone-dark panel-changes-c3-phone-light; do
+            echo "PIC $f"; base64 -w 3000 "$f.jpg" || ls; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
